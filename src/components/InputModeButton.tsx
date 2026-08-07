@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
-
-import KeyboardIcon from '../assets/icons/keyboard.svg?react';
 import FreehandIcon from '../assets/icons/freehand.svg?react';
+import KeyboardIcon from '../assets/icons/keyboard.svg?react';
 import { toggleInputMode, useAppStore } from '../store/AppStore';
 
 export const InputModeButton = (): ReactNode => {

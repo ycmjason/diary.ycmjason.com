@@ -1,10 +1,10 @@
 import {
-  useState,
-  useRef,
-  useEffect,
-  type ReactNode,
-  type KeyboardEventHandler,
   type HTMLAttributes,
+  type KeyboardEventHandler,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
 } from 'react';
 import { clsx } from '../utils/clsx';
 
@@ -18,10 +18,9 @@ export const MultilineInput = ({
   onSubmit: (text: string) => void;
   readonly?: boolean;
   textareaProps?: HTMLAttributes<HTMLTextAreaElement>;
-} & Omit<HTMLAttributes<HTMLDivElement>, 'onSubmit'>): ReactNode => {
+} & Omit<HTMLAttributes<HTMLLabelElement>, 'onSubmit'>): ReactNode => {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = event => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -39,14 +38,13 @@ export const MultilineInput = ({
   }, [value]);
 
   return (
-    <div
-      ref={containerRef}
+    // ponytail: <label> focuses its control on click natively — no onClick, no a11y shims
+    <label
       className={clsx(
         'flex h-full w-full items-center justify-center rounded-md border p-2 text-center',
         !readonly && 'focus-within:ring focus-within:ring-amber-600',
         className,
       )}
-      onClick={() => textareaRef.current?.focus()}
       {...props}
     >
       <textarea
@@ -65,6 +63,6 @@ export const MultilineInput = ({
         )}
         enterKeyHint="send"
       />
-    </div>
+    </label>
   );
 };

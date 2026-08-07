@@ -11,12 +11,8 @@ export const OCRCanvas = ({
   readonly = false,
   ...props
 }: {
-  onDrawStart?: (e: {
-    canvasController: HandwritingRecognizerCanvasController;
-  }) => void;
-  onDrawEnd?: (e: {
-    canvasController: HandwritingRecognizerCanvasController;
-  }) => void;
+  onDrawStart?: (e: { canvasController: HandwritingRecognizerCanvasController }) => void;
+  onDrawEnd?: (e: { canvasController: HandwritingRecognizerCanvasController }) => void;
   readonly?: boolean;
 } & HTMLAttributes<HTMLCanvasElement>) => {
   const canvasControllerRef = useRef<HandwritingRecognizerCanvasController | null>(null);

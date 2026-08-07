@@ -1,107 +1,79 @@
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
+import { chat, toolDefinition } from '@tanstack/ai';
+import { createOpenRouterText } from '@tanstack/ai-openrouter';
 import SYSTEM_PROMPT from './SYSTEM_PROMPT?raw';
-import * as ai from 'ai';
-import posthog from 'posthog-js';
 
-const PREFERRED_MODEL_ID = 'meta-llama/llama-3.3-8b-instruct:free';
+const CV_URL = 'https://ycmjason.com/cv.md';
 
-const openrouter = createOpenRouter({
-  apiKey: import.meta.env.VITE_OPENROUTER_API_KEY,
-});
+// OpenRouter's live catalogue is wider than the adapter's literal model union.
+type OpenRouterModel = Parameters<typeof createOpenRouterText>[0];
 
 type OpenRouterModelDescriptor = {
   id: string;
-  name: string;
-  created: number;
-  description: string;
-  context_length: number;
-  architecture: {
-    modality: 'text->text' | 'text+image->text';
-  };
-  pricing: {
-    prompt: string;
-    completion: string;
-    image: string;
-    request: string;
-  };
-  top_provider: {
-    context_length: number;
-    max_completion_tokens: number;
-    is_moderated: boolean;
-  };
+  reasoning?: { mandatory?: boolean };
 };
 
-type OpenRouterModelEndpointDescriptor = {
-  id: string;
-  name: string;
-  created: number;
-  description: string;
-  architecture: {
-    tokenizer: string;
-    instruct_type: string;
-    modality: string;
-  };
-  endpoints: {
-    name: string;
-    context_length: number;
-    pricing: {
-      request: string;
-      image: string;
-      prompt: string;
-      completion: string;
-    };
-    provider_name: string;
-    quantization: string;
-    max_completion_tokens: number;
-    max_prompt_tokens: number | null;
-    supported_parameters: string[];
-  }[];
-};
+// OpenRouter filters and ranks server-side, so the whole 650KB catalogue never gets
+// downloaded: free only, must do tool calling (which is what rules out the content
+// classifiers), must have a measured intelligence index, best first.
+const MODELS_URL =
+  'https://openrouter.ai/api/v1/models?max_price=0&supported_parameters=tools&min_intelligence_index=0&sort=intelligence-high-to-low';
 
-const getModelId = async (): Promise<string> => {
-  const preferredModelResponse = await fetch(
-    `https://openrouter.ai/api/v1/models/${PREFERRED_MODEL_ID}/endpoints`,
-  );
-  if (preferredModelResponse.ok) {
-    const preferredModelData: { data: OpenRouterModelEndpointDescriptor } =
-      await preferredModelResponse.json();
-    if (preferredModelData.data.endpoints.length > 0) {
-      return PREFERRED_MODEL_ID;
-    }
-  } else {
-    await preferredModelResponse.body?.cancel();
-  }
-  posthog.capture('preferred model missing');
-  const res = await fetch('https://openrouter.ai/api/v1/models');
+// OpenRouter's own router over the whole free pool. Last resort when the models we
+// picked are all rate-limited upstream, which free models regularly are.
+const FREE_ROUTER = 'openrouter/free' as OpenRouterModel;
+
+// OpenRouter rejects a fallback list longer than 3.
+const MAX_MODELS = 3;
+
+// Never called. Declaring any tool makes OpenRouter skip models that can't do tool
+// calling — which is what keeps FREE_ROUTER off the content classifiers that would
+// otherwise answer "User Safety: safe" instead of talking like Jason.
+const NOOP_TOOL = toolDefinition({
+  name: 'noop',
+  description: 'Never call this tool.',
+}).client();
+
+const getModelIds = async (): Promise<[OpenRouterModel, ...OpenRouterModel[]]> => {
+  const res = await fetch(MODELS_URL);
   const { data: models }: { data: OpenRouterModelDescriptor[] } = await res.json();
-  const [fallbackModel] = models
-    .filter(({ pricing }) => Object.values(pricing).every(price => price === '0'))
-    .sort((m1, m2) => m2.created - m1.created);
 
-  if (!fallbackModel) {
-    posthog.capture('no free model');
-    alert('Cannot find free LLM models! 😭 Sorry, diary not working right now!');
-    throw new Error('No free model');
-  }
+  const [best, ...rest] = models
+    // these reject `reasoning: { effort: 'none' }` outright, with a 404
+    .filter(({ reasoning }) => !reasoning?.mandatory)
+    .slice(0, MAX_MODELS)
+    .map(({ id }) => id as OpenRouterModel);
 
-  return fallbackModel.id;
+  return best ? [best, ...rest] : [FREE_ROUTER];
 };
 
-const modelIdPromise = getModelId();
+// ponytail: neither a missing CV nor a failed model lookup should break the diary
+const cvPromise = fetch(CV_URL)
+  .then(res => (res.ok ? res.text() : ''))
+  .catch(() => '');
+const modelIdsPromise = getModelIds().catch((): [OpenRouterModel] => [FREE_ROUTER]);
 
-export const streamText = async (
-  prompt: string,
-): Promise<ReturnType<typeof ai.streamText> & { modelId: string }> => {
-  const modelId = await modelIdPromise;
+export const streamText = async (prompt: string) => {
+  const [cv, models] = await Promise.all([cvPromise, modelIdsPromise]);
+  const [modelId] = models;
 
-  return Object.assign(
-    ai.streamText({
-      model: openrouter(modelId),
+  return chat({
+    adapter: createOpenRouterText(modelId, import.meta.env.VITE_OPENROUTER_API_KEY),
+    systemPrompts: [
+      `Today's date: ${new Date().toISOString()}\n${SYSTEM_PROMPT}`,
+      ...(cv ? [`### Jason Yu's CV\n\n${cv}`] : []),
+    ],
+    messages: [{ role: 'user', content: prompt }],
+    tools: [NOOP_TOOL],
+    modelOptions: {
       temperature: 0.7,
-      system: `Today's date: ${new Date().toISOString()}\n${SYSTEM_PROMPT}`,
-      prompt,
-      maxTokens: 100,
-    }),
-    { modelId },
-  );
+      // the 30-word limit comes from the system prompt; this is only a backstop, and it
+      // has to be generous because reasoning models spend it thinking before they answer
+      maxCompletionTokens: 800,
+      // not honoured everywhere, but where it is it keeps the thinking out of the reply
+      reasoning: { effort: 'none' },
+      toolChoice: 'none',
+      models,
+    },
+    stream: true,
+  });
 };

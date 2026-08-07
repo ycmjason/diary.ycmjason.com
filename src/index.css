@@ -18,7 +18,7 @@ body {
   font-family: var(--font-family-normal);
   font-weight: 400;
   font-style: normal;
-  letter-spacing: .15rem;
+  letter-spacing: 0.15rem;
   background-color: var(--color-stone-500);
 }
 

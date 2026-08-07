@@ -1,23 +1,22 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.8.3/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.5.7/schema.json",
   "files": {
-    "ignore": ["dist"]
+    "includes": ["**", "!**/dist", "!**/*.svg"]
   },
-  "organizeImports": {
-    "enabled": true
-  },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "nursery": {
         "useSortedClasses": "error"
       },
       "suspicious": {
-        "noConsoleLog": "warn",
         "noExplicitAny": "off",
         "noArrayIndexKey": "off",
-        "noConfusingVoidType": "off"
+        "noConfusingVoidType": "off",
+        "noConsole": { "level": "warn", "options": { "allow": ["log"] } }
       },
       "correctness": {
         "noUnusedImports": "error",
@@ -55,7 +54,7 @@
   },
   "overrides": [
     {
-      "include": ["**/package.json"],
+      "includes": ["**/package.json"],
       "formatter": {
         "lineWidth": 1
       }

@@ -5,12 +5,14 @@ import { OCRCanvas } from './OCRCanvas';
 export const OCRCanvasWithTimeout = ({
   timeout,
   onRecognized,
+  onRecognizeFailed,
   className,
   readonly,
   ...props
 }: {
   timeout: number;
   onRecognized: (e: { text: string }) => void;
+  onRecognizeFailed: () => void;
   readonly?: boolean;
 } & HTMLAttributes<HTMLCanvasElement>) => {
   const [isDrawEnded, setIsEnded] = useState(false);
@@ -39,12 +41,18 @@ export const OCRCanvasWithTimeout = ({
           // this is because transtionEnd fires for each property transition
           transitionEndHandlerRef.current = null;
           if (abortController.signal.aborted) return;
-          const text = await canvasController.recognize();
-          if (abortController.signal.aborted) return;
 
-          onRecognized({
-            text,
-          });
+          try {
+            const text = await canvasController.recognize();
+            if (abortController.signal.aborted) return;
+            onRecognized({ text });
+          } catch {
+            // an abort mid-flight is the user drawing again, not a failure
+            if (abortController.signal.aborted) return;
+            onRecognizeFailed();
+          }
+
+          // clear either way, otherwise a failed recognition leaves the canvas faded out
           canvasController.clear();
           setIsEnded(false);
         };

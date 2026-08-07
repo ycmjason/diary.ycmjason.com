@@ -1,0 +1,27 @@
+catalogMode: strict
+
+catalog:
+  '@biomejs/biome': ^2.5.7
+  '@tailwindcss/vite': ^4.3.3
+  '@tanstack/ai': ^0.43.1
+  '@tanstack/ai-openrouter': ^0.15.11
+  '@types/react': ^19.2.18
+  '@types/react-dom': ^19.2.4
+  '@vitejs/plugin-react': ^6.0.5
+  motion: ^13.0.0
+  posthog-js: ^1.413.3
+  react: ^19.2.8
+  react-dom: ^19.2.8
+  tailwindcss: ^4.3.3
+  typescript: ^7.0.2
+  vite: ^8.2.1
+  vite-plugin-svgr: ^5.2.0
+  zustand: ^5.0.14
+
+minimumReleaseAgeExclude:
+  - '@tanstack/ai@0.43.1'
+  - vite@8.2.1
+
+allowBuilds:
+  '@openrouter/sdk': false
+  core-js: false

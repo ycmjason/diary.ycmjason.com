@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
-import App from './App.tsx';
 import posthog from 'posthog-js';
+import App from './App.tsx';
 
 if (import.meta.env.PROD) {
   posthog.init(import.meta.env.VITE_POSTHOG_KEY, {
