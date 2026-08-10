@@ -130,6 +130,17 @@
     --block: 13px;
     /* the groove between board and spine */
     --joint: 11px;
+    /* How thick the shut diary is. The front board stays at z=4px, where it has always
+       rendered, and the body runs backwards from there to z=4px - --depth. Pushing the
+       board forward instead makes Chrome paint its faces inset from their own box. */
+    --depth: 32px;
+    /* The square: how far the boards overhang the text block at head, tail and fore-edge.
+       A block cut flush with its boards is a paperback. This is why the open page reads
+       slightly smaller than the board behind it, and shut it has to read the same way. */
+    --square: 8px;
+    /* The board footprint: the joint, the page, and the square standing proud of it.
+       Cover, back and all four sides are cut to this one rectangle. */
+    --board-w: calc(var(--joint) + var(--page-w) + var(--square));
   }
 
   /* Phone: the diary is held, not laid out. One page, cover folded back. */
@@ -203,7 +214,9 @@
     inset: 0;
     display: grid;
     place-items: center;
-    perspective: 2200px;
+    /* close enough to the desk that the far edge of a turned book actually converges;
+       at 2200px the eye was most of a room away and everything read as flat card */
+    perspective: 1300px;
     perspective-origin: 50% 44%;
     background: radial-gradient(
       118% 88% at 50% 36%,
@@ -241,7 +254,7 @@
      without hurrying the slow swing of the book opening underneath it. */
   .tilt {
     transform-style: preserve-3d;
-    transform: rotateY(var(--tilt-y, 0deg)) rotateX(var(--tilt-x, 0deg));
+    transform: rotateY(calc(var(--mx, 0) * 90deg)) rotateX(calc(var(--my, 0) * -60deg));
     transition: transform 260ms ease-out;
   }
 
@@ -274,15 +287,17 @@
     border-radius: 50%;
     background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.85), transparent 72%);
     filter: blur(17px);
-    transform: translateZ(-40px);
+    /* the shadow slides the other way as the book leans: the candle does not move */
+    transform: translateZ(-40px) translateX(calc(var(--mx, 0) * -34px));
+    transition: transform 260ms ease-out;
   }
 
   .spine {
     position: absolute;
     left: calc(50% - var(--joint));
-    top: -8px;
+    top: calc(var(--square) * -1);
     width: var(--joint);
-    height: calc(100% + 16px);
+    height: calc(100% + var(--square) * 2);
     background:
       linear-gradient(to right, rgba(0, 0, 0, 0.85), rgba(90, 76, 54, 0.42) 42%, rgba(0, 0, 0, 0.9)),
       var(--leather-texture), var(--color-leather);
@@ -332,25 +347,166 @@
       inset -5px 0 9px rgba(0, 0, 0, 0.75),
       inset 4px 0 6px rgba(0, 0, 0, 0.5),
       3px 0 12px rgba(0, 0, 0, 0.7);
+    transition: opacity 400ms ease;
+  }
+
+  /* Shut, this painted strip lay in the page plane and stuck out past the board — the
+     one pale sliver that used to be the whole of the diary's thickness. The real sides
+     below do that job now; two fore-edges is one too many. */
+  .book:not([data-open="true"]) .text-block::after {
+    opacity: 0;
+  }
+
+  /* ── The four sides of a shut book ─────────────────────────────────────── */
+
+  /* The other board. Once the block is nudged in off the silhouette, the square is a
+     gap you can see through when the diary turns — this is what sits behind it. */
+  .back-board {
+    position: absolute;
+    left: calc(50% - var(--joint));
+    top: calc(var(--square) * -1);
+    width: var(--board-w);
+    height: calc(100% + var(--square) * 2);
+    transform: translateZ(calc(4px - var(--depth)));
+    background:
+      linear-gradient(rgba(6, 5, 4, 0.62), rgba(6, 5, 4, 0.62)), var(--leather-texture),
+      var(--color-leather);
+    background-size: cover;
+    border-radius: 3px 6px 6px 3px;
+    pointer-events: none;
+  }
+
+  /* Real planes hinged on the outline of the front board and running back --depth into
+     the desk. Turn the diary and the side that comes round shows board, then the cream
+     block, then board again — the thing a flat card cannot do. Every face carries the
+     same shift back, so they meet the board at z=4px and close the box behind it. */
+  .edge {
+    position: absolute;
+    pointer-events: none;
+    --sink: translateZ(calc(4px - var(--depth)));
+    background:
+/* clamped dark where the two boards close on it, open in the middle */
+      linear-gradient(
+        var(--run),
+        rgba(9, 8, 6, 0.97) 0 11%,
+        rgba(0, 0, 0, 0.42) 12%,
+        rgba(0, 0, 0, 0.14) 50%,
+        rgba(0, 0, 0, 0.42) 88%,
+        rgba(9, 8, 6, 0.97) 89% 100%
+      ),
+      var(--foreedge-texture) center / cover,
+      #ded2b8;
+    background-blend-mode: multiply, multiply, normal;
+    /* no candle reaches round the side of a book */
+    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+    transition: opacity 400ms ease;
+  }
+
+  /* opened, the sides are behind the spread and the painted fore-edge takes over */
+  .book[data-open="true"] .edge {
+    opacity: 0;
+  }
+
+  /* The bridge, and the one side that is covering rather than block: pages never show
+     at the spine, the leather carries over the joint, round the back and on to the
+     other board. So it keeps the board's full footprint, and it is hide, not paper. */
+  .edge--spine {
+    --run: to right;
+    left: calc(50% - var(--joint));
+    top: calc(var(--square) * -1);
+    width: var(--depth);
+    height: calc(100% + var(--square) * 2);
+    transform-origin: left center;
+    transform: var(--sink) rotateY(-90deg);
+    /* the cover's own stack. leather.webp is 800x800, so `cover` lands on the same 0.76
+       scale for a 32px strip as for the 416px board — the grain runs on unbroken round
+       the joint. Only the shading differs: a spine is curved, and lit from one side. */
+    background:
+      linear-gradient(
+        to right,
+        rgba(0, 0, 0, 0.66),
+        rgba(0, 0, 0, 0) 34%,
+        rgba(0, 0, 0, 0) 60%,
+        rgba(0, 0, 0, 0.72)
+      ),
+      linear-gradient(rgba(9, 8, 6, 0.44), rgba(9, 8, 6, 0.44)), var(--leather-texture),
+      var(--color-leather);
+    background-size: cover;
+  }
+
+  /* the raised bands a sewn spine carries across its middle */
+  .edge--spine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      transparent 26%,
+      rgba(120, 102, 74, 0.2) 30%,
+      rgba(0, 0, 0, 0.5) 34%,
+      transparent 38%,
+      transparent 62%,
+      rgba(120, 102, 74, 0.2) 66%,
+      rgba(0, 0, 0, 0.5) 70%,
+      transparent 74%
+    );
+  }
+
+  /* The other three are the text block, and a block is smaller than its boards: cut to
+     the page and nudged in by the square, so every board stands over its own edge. */
+  .edge--fore {
+    --run: to right;
+    left: calc(50% + var(--page-w) - var(--depth));
+    top: 0;
+    width: var(--depth);
+    height: 100%;
+    transform-origin: right center;
+    transform: var(--sink) rotateY(90deg);
+  }
+
+  .edge--head,
+  .edge--tail {
+    --run: to bottom;
+    left: 50%;
+    width: var(--page-w);
+    height: var(--depth);
+  }
+
+  .edge--head {
+    top: 0;
+    transform-origin: center top;
+    transform: var(--sink) rotateX(90deg);
+  }
+
+  .edge--tail {
+    bottom: 0;
+    transform-origin: center bottom;
+    transform: var(--sink) rotateX(-90deg);
   }
 
   /* ── The cover, and its inside face ────────────────────────────────────── */
 
   .cover {
     position: absolute;
-    top: -8px;
+    top: calc(var(--square) * -1);
     left: calc(50% - var(--joint));
-    width: calc(var(--page-w) + 9px);
-    height: calc(100% + 16px);
+    width: var(--board-w);
+    height: calc(100% + var(--square) * 2);
     transform-origin: left center;
     transform-style: preserve-3d;
-    transform: rotateY(0deg) translateZ(4px);
+    /* shut, rotateY is identity and the order is free — but it has to be spelled in the
+       same order as the open state below. Mismatched function lists can't interpolate
+       one function at a time, so the browser decomposes both to matrices and slerps
+       between them, and the way round a 180° flip goes is then anyone's guess. It was
+       picking the one that swings the cover away from you, opening the book from behind. */
+    transform: translateZ(4px) rotateY(0deg);
     transition: transform 1000ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  /* translateZ first, then the rotation: the other order negates the 4px and drops the
+  /* translateZ first, then the rotation: the other order negates it and drops the
      open cover to z=-4, behind .book's own transparent-but-hit-testable plane, which
-     silently eats every click on the pastedown. */
+     silently eats every click on the pastedown. Negative, so the free edge lifts towards
+     you and lays over to the left, the way a hand opens a book. */
   .book[data-open="true"] .cover {
     transform: translateZ(4px) rotateY(-180deg);
   }
@@ -364,11 +520,18 @@
   }
 
   .cover-face--front {
+    /* the candle sits still while the book turns under it, so the sheen on the hide
+       travels the other way — the one cue that says solid object rather than picture */
     background:
-      radial-gradient(115% 96% at 33% 19%, rgba(255, 236, 205, 0.11), transparent 56%),
+      radial-gradient(
+        115% 96% at calc(33% - var(--mx, 0) * 70%) calc(19% + var(--my, 0) * 40%),
+        rgba(255, 236, 205, 0.13),
+        transparent 56%
+      ),
       linear-gradient(rgba(9, 8, 6, 0.44), rgba(9, 8, 6, 0.44)), var(--leather-texture),
       var(--color-leather);
     background-size: cover;
+    transition: background-position 260ms ease-out;
     box-shadow:
       inset 0 0 0 1px rgba(255, 240, 214, 0.05),
       inset -3px 0 10px rgba(0, 0, 0, 0.6),
@@ -646,9 +809,11 @@
     transition-duration: 0.01ms !important;
   }
 
-  /* the book stops following the cursor rather than snapping to it */
+  /* the book stops following the cursor rather than snapping to it. Everything that
+     reads the cursor lives inside .tilt, and a rule here beats the value inherited
+     from the inline style on .stage. */
   .tilt {
-    --tilt-x: 0deg;
-    --tilt-y: 0deg;
+    --mx: 0;
+    --my: 0;
   }
 }

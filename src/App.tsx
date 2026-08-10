@@ -19,16 +19,12 @@ function App(): ReactNode {
   return (
     <main
       className="stage"
-      // shut, the book turns to face the cursor. Open, .tilt stops reading these.
+      // Where the cursor is, as -0.5…0.5 from the middle of the desk. How far the book
+      // turns, where the candle catches it and where its shadow falls are all read off
+      // these two numbers in CSS, so the angles stay next to the thing they light.
       onPointerMove={({ currentTarget, clientX, clientY }) => {
-        currentTarget.style.setProperty(
-          '--tilt-y',
-          `${(clientX / window.innerWidth - 0.5) * 10}deg`,
-        );
-        currentTarget.style.setProperty(
-          '--tilt-x',
-          `${(clientY / window.innerHeight - 0.5) * 6}deg`,
-        );
+        currentTarget.style.setProperty('--mx', `${clientX / window.innerWidth - 0.5}`);
+        currentTarget.style.setProperty('--my', `${clientY / window.innerHeight - 0.5}`);
       }}
     >
       <div className="candlelight" />
@@ -37,6 +33,13 @@ function App(): ReactNode {
         <div className="book" data-open={isOpen}>
           <div className="book-shadow" />
           <div className="spine" />
+
+          {/* the sides of the shut book, standing in real z between page and board */}
+          <span className="back-board" />
+          <span className="edge edge--spine" />
+          <span className="edge edge--fore" />
+          <span className="edge edge--head" />
+          <span className="edge edge--tail" />
 
           {/* the cover comes first so the reading order matches the spread: the title and
               the disclaimer are the leftmost thing on screen, and used to be announced
