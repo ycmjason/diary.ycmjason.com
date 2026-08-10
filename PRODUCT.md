@@ -29,7 +29,8 @@ reverse-engineered Google IME path, so the fiction survives the interaction.
 
 ## Operating Context
 
-- Public web, unauthenticated, single surface, no accounts, no persistence.
+- Public web, unauthenticated, single surface, no accounts. Nothing survives a reload:
+  the conversation the diary remembers lives in memory for the length of the visit.
 - Reached on desktop and phone in roughly equal measure; touch handwriting on phone
   is a primary path, not a degradation.
 - Answers come from free OpenRouter models, so latency is variable (1–8s) and total
@@ -42,6 +43,11 @@ reverse-engineered Google IME path, so the fiction survives the interaction.
   stroke, recognised via Google's handwriting IME) and keyboard (Enter submits).
 - Replies stream, then reveal one line at a time; the visitor clicks to advance and
   clicks again to dismiss. Model is prompted for 2–4 lines, each under 20 words.
+- The diary remembers the visit: the last twelve messages (roughly six exchanges) are
+  replayed to the model, so follow-ups like "why?" work. The memory is never shown —
+  no transcript, no scrollback — and a failed turn is not remembered.
+- Every question is taken as being about Jason; a visitor who insists otherwise is
+  steered back to him rather than answered on their own terms.
 - Grounded on Jason's live CV fetched from `https://ycmjason.com/cv.md`.
 - Client-only React + Vite + Tailwind v4 + zustand + motion. No backend. The
   OpenRouter key ships in the bundle; there is nothing to protect server-side.
@@ -74,8 +80,9 @@ reverse-engineered Google IME path, so the fiction survives the interaction.
    a book costs more than it gives.
 2. **Handwriting is not a novelty mode.** It is the default; the keyboard is the
    accommodation.
-3. **The diary answers, it does not chat.** One line at a time, no transcript, no
-   history to scroll back through.
+3. **The diary remembers, but it does not chat.** It carries the conversation and
+   answers a follow-up in context — one line at a time, on a page that only ever
+   holds the current reply. No transcript, no history to scroll back through.
 4. **Failure stays in character.** A rate-limited model is the diary refusing to
    speak, not a red toast.
 5. **Unreliable on purpose.** The disclaimer is part of the fiction, never buried.

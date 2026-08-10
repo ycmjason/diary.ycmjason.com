@@ -192,8 +192,8 @@ colour in the system names a substance, and the substance decides where it may a
   and the mid-point of the reply's arrival animation. Visibly more violet than dry.
 - **Faded Ink** (`#55535f`): Printed stationer's matter and secondary text — dates,
   hints, the disclaimer, the pen-toggle at rest. Grey-violet, as old ink goes.
-- **Ghost Ink** (`#6a6775`): The faintest legible step, used for the previous
-  question echoed at the head of the phone layout.
+- **Ghost Ink** (`#6a6775`): The faintest legible step. Currently unassigned — the
+  echoed question it was made for is gone; reach for it before inventing a paler ink.
 
 ### Named Rules
 
@@ -233,13 +233,14 @@ nowhere else.
   1.42, max-width 26ch): The reply, and only the reply. The measure is deliberately
   short — a diary line, not a paragraph.
 - **Your Hand** (La Belle Aurore 400, `clamp(1.3rem, 2.5vw, 1.7rem)`, centred): The
-  keyboard prompt as you type it, and the echoes of what has already been asked
-  (`1.15rem` on the pastedown, `1.02rem` on the phone head).
+  keyboard prompt as you type it, and nothing else. The diary keeps no visible record
+  of what has been asked.
 - **Body** (EB Garamond 400 italic, `0.8`–`1.05rem`, relaxed leading, max-width 44ch):
   Printed prose — the disclaimer, the error's reason line, the "Write anywhere on this
   page" invitation. Always italic, always faded ink.
 - **Label** (EB Garamond 400, `0.62`–`0.72rem`, uppercase, tracking `0.12em`–`0.26em`):
-  Dates, footer hints, the pen-toggle, the source link. The stationer's small caps.
+  Dates, footer hints, the pen-toggle, the Github and Homepage links. The stationer's
+  small caps.
 - **Gilt Label** (EB Garamond 400, `0.7`–`0.82rem`, uppercase, tracking
   `0.42em`–`0.44em`): The two pieces of type that live on leather. The extreme tracking
   is what makes them read as pressed rather than typed.

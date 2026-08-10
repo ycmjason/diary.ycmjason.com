@@ -3,9 +3,6 @@ import { create } from 'zustand';
 import { streamText } from '../ai/streamText';
 import { toReplyLines } from '../utils/toReplyLines';
 
-// the endpaper only has room for so many; the paper forgets the rest
-const MAX_ECHOES = 5;
-
 /**
  * The diary remembers the conversation, but only the last few turns: free models have
  * small context windows, and the pages before that are as good as closed.
@@ -52,8 +49,6 @@ export const useAppStore = create<{
   // an apology in Jason's handwriting as though the diary had answered
   error: DiaryError | undefined;
   isReplying: boolean;
-  // what you have asked so far, newest first, ghosted onto the endpaper
-  echoes: string[];
 }>(() => ({
   isOpen: false,
   inputMode: 'handwriting',
@@ -61,7 +56,6 @@ export const useAppStore = create<{
   lineIndex: 0,
   error: undefined,
   isReplying: false,
-  echoes: [],
 }));
 
 export const openDiary = (): void => useAppStore.setState({ isOpen: true });
@@ -102,13 +96,7 @@ export const dismissReply = (): void =>
   useAppStore.setState({ replyMessage: undefined, error: undefined, lineIndex: 0 });
 
 export const submitPromptAndStream = async (prompt: string): Promise<void> => {
-  useAppStore.setState(state => ({
-    isReplying: true,
-    replyMessage: undefined,
-    error: undefined,
-    lineIndex: 0,
-    echoes: [prompt, ...state.echoes].slice(0, MAX_ECHOES),
-  }));
+  beginReading();
 
   // only committed to `history` once the diary actually answers, so a failed turn does
   // not leave a question hanging in front of the next one
