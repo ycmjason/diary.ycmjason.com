@@ -76,10 +76,15 @@ export const Page = (): ReactNode => {
       return reportError(UNREADABLE);
     }
     await submitPromptAndStream(prompt);
+    // how often the free pool is exhausted is the most operationally useful thing this
+    // site can know, and a failed turn used to log only `response: undefined`
+    const { replyMessage, error: failure } = useAppStore.getState();
     posthog.capture('submit llm', {
       prompt,
       inputMode,
-      response: useAppStore.getState().replyMessage,
+      response: replyMessage,
+      failed: failure !== undefined,
+      failureReason: failure?.reason,
     });
   };
 
@@ -108,7 +113,8 @@ export const Page = (): ReactNode => {
             <button
               type="button"
               onClick={onResponseClick}
-              className="flex h-full w-full cursor-pointer flex-col items-start gap-5 px-7 pt-8 pb-5 text-left text-ink"
+              // px-5 on the phone so the reply lines up with the head and the footer
+              className="flex h-full w-full cursor-pointer flex-col items-start gap-5 px-5 pt-8 pb-5 text-left text-ink md:px-7"
             >
               <div aria-live="polite" className="w-full">
                 {/* the fade is keyed on the line, never on its text: while the ink is
@@ -176,7 +182,7 @@ export const Page = (): ReactNode => {
                 </div>
               </div>
             ) : (
-              <div className="h-full px-7">
+              <div className="h-full px-5 md:px-7">
                 <MultilineInput
                   onSubmit={onSubmit}
                   textareaProps={{
@@ -192,7 +198,7 @@ export const Page = (): ReactNode => {
 
       <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 md:px-7">
         <PenToggle />
-        <p className="whitespace-nowrap text-[0.66rem] text-ink-faded uppercase tracking-[0.12em] sm:text-[0.7rem] sm:tracking-[0.18em]">
+        <p className="whitespace-nowrap text-[0.66rem] text-ink-faded uppercase tracking-[0.12em] md:text-[0.7rem] md:tracking-[0.18em]">
           {footerHint}
         </p>
       </div>

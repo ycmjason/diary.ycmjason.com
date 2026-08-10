@@ -12,7 +12,6 @@ colors:
   ink: "#131c2e"
   ink-wet: "#1b2b4b"
   ink-faded: "#55535f"
-  ink-ghost: "#6a6775"
 typography:
   display:
     fontFamily: "EB Garamond, serif"
@@ -195,8 +194,6 @@ colour in the system names a substance, and the substance decides where it may a
   and the mid-point of the reply's arrival animation. Visibly more violet than dry.
 - **Faded Ink** (`#55535f`): Printed stationer's matter and secondary text — dates,
   hints, the disclaimer, the pen-toggle at rest. Grey-violet, as old ink goes.
-- **Ghost Ink** (`#6a6775`): The faintest legible step. Currently unassigned — the
-  echoed question it was made for is gone; reach for it before inventing a paler ink.
 
 ### Named Rules
 
@@ -415,10 +412,12 @@ identity-carrying motion in the build.
 
 ### Gathering Bloom
 
-While the model is thinking, a `clamp(2.6rem, 5vw, 3.6rem)` circle of damp spreads
-under the page surface: a three-stop radial of ink at 26% → 9% → transparent, blurred
-3px, scaling 0.72 → 1.06 with opacity 0.5 → 1 over 2.6s. It carries
-`role="status"` and an "The diary is answering" label. This replaces every spinner,
+While the model is thinking, a `clamp(3.4rem, 6vw, 4.6rem)` circle of damp spreads
+under the page surface: a four-stop radial of ink at 62% → 30% → 8% → transparent,
+blurred 2.4px, scaling 0.62 → 1.08 with opacity 0.55 → 1 over 2.4s, with a wet ring
+pushed ahead of the stain at `inset: -18%`. It is `aria-hidden` and paired with an
+`sr-only` "The diary is answering", because it sits inside the reply's live region and
+a nested `role="status"` on an empty element goes unread. This replaces every spinner,
 skeleton and progress indicator in the system.
 
 ### Handwriting Canvas

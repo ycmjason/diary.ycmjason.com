@@ -8,7 +8,9 @@ const WORD_STAGGER = 55;
  * pale and diffuse first, then sharpening as the fibre takes it.
  */
 export const InkLine = ({ text }: { text: string }): ReactNode => (
-  <p className="max-w-[24ch] font-hand text-[clamp(1.6rem,2.9vw,2.3rem)] leading-[1.42] md:max-w-none">
+  // the Short Measure Rule: a diary line, not a paragraph. It held on the phone and was
+  // dropped entirely on desktop, where the line had the most room to run long.
+  <p className="max-w-[26ch] font-hand text-[clamp(1.6rem,2.9vw,2.3rem)] leading-[1.42]">
     {text.split(' ').map((word, index) => (
       <span
         // words repeat within a line, so position is the only stable identity
