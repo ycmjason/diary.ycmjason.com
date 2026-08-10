@@ -66,6 +66,22 @@ export const useAppStore = create<{
 
 export const openDiary = (): void => useAppStore.setState({ isOpen: true });
 
+/**
+ * Shutting the book leaves the page blank. Reopening on yesterday's answer would read
+ * as though the diary had been sitting open at it all along, and the first click on a
+ * half-read reply would close the page rather than the book.
+ *
+ * `history` is deliberately left alone: the diary remembers the conversation across a
+ * shut cover, the way it remembers everything else.
+ */
+export const closeDiary = (): void =>
+  useAppStore.setState({
+    isOpen: false,
+    replyMessage: undefined,
+    error: undefined,
+    lineIndex: 0,
+  });
+
 export const toggleInputMode = (): void => {
   useAppStore.setState(({ inputMode }) => ({
     inputMode: (

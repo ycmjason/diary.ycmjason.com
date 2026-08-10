@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Endpaper } from './components/Endpaper';
 import { Page } from './components/Page';
-import { openDiary, useAppStore } from './store/AppStore';
+import { closeDiary, openDiary, useAppStore } from './store/AppStore';
 
 /** Blind-tooled panel, a rubbed gilt rule, and a name pressed into the hide. */
 const CoverFront = (): ReactNode => (
@@ -15,6 +15,15 @@ const CoverFront = (): ReactNode => (
 
 function App(): ReactNode {
   const isOpen = useAppStore(({ isOpen }) => isOpen);
+
+  // Escape shuts the book, wherever the focus happens to be — including inside the
+  // textarea, where the alternative is hunting for a button you cannot tab to quickly.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => event.key === 'Escape' && closeDiary();
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
 
   return (
     <main

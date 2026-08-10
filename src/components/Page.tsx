@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import {
   advanceReply,
   beginReading,
+  closeDiary,
   dismissReply,
   endReading,
   reportError,
@@ -39,6 +40,35 @@ const Gathering = (): ReactNode => (
     <div className="bloom" aria-hidden="true" />
     <span className="sr-only">The diary is answering</span>
   </>
+);
+
+/** The diary as it looks from the desk: a board, the spine, and the rule under the name. */
+const ShutBook = (): ReactNode => (
+  <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+    <rect x="4" y="2.5" width="16" height="19" rx="2" fill="currentColor" />
+    <rect x="7.4" y="2.5" width="1.5" height="19" fill="var(--color-page)" />
+    <rect x="11.4" y="15.4" width="6" height="1.5" rx="0.75" fill="var(--color-page)" />
+  </svg>
+);
+
+/**
+ * The way back to the shut book on the desk. Phones get the board alone — three labels
+ * across the foot of a 360px page is one too many — and the name is on the button.
+ */
+const CloseDiary = (): ReactNode => (
+  <button
+    onClick={closeDiary}
+    type="button"
+    aria-label="Close the diary"
+    className="group -m-2 flex items-center gap-2 p-2 text-ink-faded transition-colors hover:text-ink"
+  >
+    <span className="text-ink transition-transform duration-300 group-hover:-translate-y-0.5">
+      <ShutBook />
+    </span>
+    <span className="hidden whitespace-nowrap text-[0.72rem] uppercase tracking-[0.13em] md:inline">
+      Close the diary
+    </span>
+  </button>
 );
 
 export const Page = (): ReactNode => {
@@ -88,10 +118,10 @@ export const Page = (): ReactNode => {
 
   const footerHint = ((): string => {
     if (!showingResponse) return inputMode === 'keyboard' ? 'Enter to let it soak in' : '';
-    if (hasMoreLines) return 'Click to read on';
-    if (isReplying) return '';
+    // one word for every click: read on, close, it makes no odds which line you are on
+    if (isReplying && !hasMoreLines) return '';
     if (error) return lastPrompt ? 'Click to ask again' : 'Click to clear the page';
-    return isArmed ? 'Click again to close the page' : 'Click to close the page';
+    return 'Click to continue';
   })();
 
   return (
@@ -168,14 +198,11 @@ export const Page = (): ReactNode => {
                   style={{ opacity: hasInk ? 0 : 1 }}
                 >
                   <p className="text-[1.05rem] text-ink-faded italic">
-                    Write anywhere on this page.
-                  </p>
-                  <p className="text-[0.72rem] text-ink-faded uppercase tracking-[0.2em]">
-                    It reads a moment after you stop
+                    Write anywhere on this page
                   </p>
                   <p className="sr-only">
-                    This page is written on with a pointer. To type instead, use the “Use the keys
-                    instead” control at the foot of the page.
+                    This page is written on with a pointer. To type instead, use the “Use Keyboard”
+                    control at the foot of the page.
                   </p>
                 </div>
               </div>
@@ -195,7 +222,12 @@ export const Page = (): ReactNode => {
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 md:px-7">
-        <PenToggle />
+        {/* the toggle stands down while the diary answers: nothing to switch mid-reply,
+            and a long line wants the whole width of the foot. The way out stays put. */}
+        <div className="flex items-center gap-4 md:gap-5">
+          <CloseDiary />
+          {!showingResponse && <PenToggle />}
+        </div>
         <p className="whitespace-nowrap text-[0.66rem] text-ink-faded uppercase tracking-[0.12em] md:text-[0.7rem] md:tracking-[0.18em]">
           {footerHint}
         </p>
