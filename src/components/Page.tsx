@@ -10,6 +10,7 @@ import {
   useAppStore,
 } from '../store/AppStore';
 import { toReplyLines } from '../utils/toReplyLines';
+import { toReveal } from '../utils/toReveal';
 import { PageHead, pageDate } from './Endpaper';
 import { Faded } from './Faded';
 import { InkLine } from './InkLine';
@@ -48,26 +49,8 @@ export const Page = (): ReactNode => {
   const showingResponse = hasResponse || isReplying;
 
   const lines = replyMessage === undefined ? [] : toReplyLines(replyMessage, !isReplying);
-  const lastIndex = lines.length - 1;
-  // the finished split can be shorter than the streaming one, so the cursor can end up
-  // past the end; clamp rather than turn the page blank
-  const displayIndex = Math.min(lineIndex, Math.max(lastIndex, 0));
-  const hasMoreLines = lineIndex < lastIndex;
-  // one step past the last line: the answer is still on the page, and the next click closes it
-  const isArmed = lines.length > 0 && lineIndex > lastIndex;
+  const { displayIndex, hasMoreLines, isArmed } = toReveal(lines.length, lineIndex);
   const spokenLine = lines[displayIndex] ?? error?.line;
-
-  // while the ink is still flowing there may be more to come, so clicking waits
-  const onResponseClick = () => {
-    if (hasMoreLines) return advanceReply();
-    if (isReplying) return;
-    // a failed turn keeps its question, so the click that used to wipe the page asks again
-    if (error) return lastPrompt ? void onSubmit(lastPrompt) : dismissReply();
-    // the last line costs two clicks: one to arm, one to close. Overshooting the reveal
-    // used to destroy the answer outright, and there is no transcript to get it back from
-    if (!isArmed) return advanceReply();
-    dismissReply();
-  };
 
   const onSubmit = async (prompt: string) => {
     if (!prompt.trim()) {
@@ -78,14 +61,29 @@ export const Page = (): ReactNode => {
     await submitPromptAndStream(prompt);
     // how often the free pool is exhausted is the most operationally useful thing this
     // site can know, and a failed turn used to log only `response: undefined`
-    const { replyMessage, error: failure } = useAppStore.getState();
+    const { replyMessage: written, error: failure } = useAppStore.getState();
     posthog.capture('submit llm', {
       prompt,
       inputMode,
-      response: replyMessage,
+      response: written,
       failed: failure !== undefined,
       failureReason: failure?.reason,
     });
+  };
+
+  const onResponseClick = () => {
+    // while the ink is still flowing there may be more to come, so clicking waits
+    if (hasMoreLines) return advanceReply();
+    if (isReplying) return;
+    // a failed turn keeps its question, so the click that used to wipe the page asks again
+    if (error) {
+      if (lastPrompt) onSubmit(lastPrompt);
+      else dismissReply();
+      return;
+    }
+    // reading to the end arms the close; clearing the page is never one stray click away
+    if (!isArmed) return advanceReply();
+    dismissReply();
   };
 
   const footerHint = ((): string => {

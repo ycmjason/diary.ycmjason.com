@@ -9,7 +9,9 @@ import { toReplyLines } from '../utils/toReplyLines';
  */
 const MAX_HISTORY = 12;
 
-// ponytail: module-level, not store state — nothing renders it
+// ponytail: module-level, not store state. Nothing renders the transcript — that is the
+// whole point of it — so putting it in the store would only cost re-renders. `lastPrompt`
+// is in the store precisely because the footer hint does read it.
 let history: ModelMessage[] = [];
 
 /**
@@ -82,15 +84,17 @@ export const reportError = (error: DiaryError): void =>
  * The page is blank again but the words are still in the air: recognition may still be
  * running. The diary has to look busy from the moment the ink goes, not from the
  * moment the model is reached.
+ *
+ * The prompt is only known once the hand has been read, so the handwriting path begins
+ * without one. Until there is a question there is nothing a failed turn could ask again.
  */
-export const beginReading = (): void =>
+export const beginReading = (prompt?: string): void =>
   useAppStore.setState({
     isReplying: true,
     replyMessage: undefined,
     error: undefined,
     lineIndex: 0,
-    // a fresh attempt: until the recogniser produces words there is nothing to ask again
-    lastPrompt: undefined,
+    lastPrompt: prompt,
   });
 
 export const endReading = (): void => useAppStore.setState({ isReplying: false });
@@ -102,8 +106,7 @@ export const dismissReply = (): void =>
   useAppStore.setState({ replyMessage: undefined, error: undefined, lineIndex: 0 });
 
 export const submitPromptAndStream = async (prompt: string): Promise<void> => {
-  beginReading();
-  useAppStore.setState({ lastPrompt: prompt });
+  beginReading(prompt);
 
   // only committed to `history` once the diary actually answers, so a failed turn does
   // not leave a question hanging in front of the next one
@@ -135,9 +138,8 @@ export const submitPromptAndStream = async (prompt: string): Promise<void> => {
       return;
     }
 
-    history = [...turn, { role: 'assistant', content: written } as ModelMessage].slice(
-      -MAX_HISTORY,
-    );
+    const answered: ModelMessage[] = [...turn, { role: 'assistant', content: written }];
+    history = answered.slice(-MAX_HISTORY);
   } catch {
     // every fallback model failed, or none of them ever spoke: usually the day's free
     // quota, or the whole free pool rate-limited upstream
