@@ -235,6 +235,20 @@
 
   /* ── The object ────────────────────────────────────────────────────────── */
 
+  /* Shut, the diary turns to follow the cursor. It gets its own element for two
+     reasons: it pivots on screen centre, where the shut cover actually is, rather
+     than on the spine half a page to its left — and it can answer the mouse fast
+     without hurrying the slow swing of the book opening underneath it. */
+  .tilt {
+    transform-style: preserve-3d;
+    transform: rotateY(var(--tilt-y, 0deg)) rotateX(var(--tilt-x, 0deg));
+    transition: transform 260ms ease-out;
+  }
+
+  .tilt:has(.book[data-open="true"]) {
+    transform: rotateY(0deg) rotateX(0deg);
+  }
+
   .book {
     position: relative;
     width: calc(var(--page-w) * 2);
@@ -465,12 +479,18 @@
     box-shadow: inset 0 0 44px rgba(109, 90, 63, 0.16);
   }
 
-  /* Phone: one page wide, and the cover swings clean out of frame. */
+  /* Phone: one page wide, the cover swings clean out of frame, and there is no
+     cursor to lean towards. */
   @media (width < 48rem) {
+    .tilt,
+    .book,
+    .book[data-open="true"] {
+      transform: none;
+    }
+
     .book,
     .book[data-open="true"] {
       width: var(--page-w);
-      transform: none;
     }
 
     .cover {
@@ -485,6 +505,17 @@
     .text-block {
       width: 100%;
     }
+  }
+
+  /* Over a page that will take ink, you are holding the pen, not aiming a crosshair:
+     black lacquer, a gilt band and a gilt nib, held at the angle a hand holds it.
+     The nib tip is the hotspot; the pale halo keeps it off already-written ink.
+     Safari still refuses SVG cursors and keeps the crosshair; that is the fallback. */
+  .cursor-pen {
+    cursor:
+      url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'%3E%3Cg%20transform='translate(3.5%2028.5)%20rotate(45)'%3E%3Cpath%20d='M0%200%20L-2.9%20-9.4%20L-3.2%20-30%20C-3.2%20-32.6%20-1.7%20-34%200%20-34%20C1.7%20-34%203.2%20-32.6%203.2%20-30%20L2.9%20-9.4%20Z'%20fill='%23241d14'%20stroke='%23f6ecd8'%20stroke-width='2.4'%20stroke-linejoin='round'%20paint-order='stroke'/%3E%3Cpath%20d='M0%200%20L-2.9%20-9.4%20L2.9%20-9.4%20Z'%20fill='%23ab8340'/%3E%3Crect%20x='-3.1'%20y='-14.6'%20width='6.2'%20height='1.8'%20fill='%23ab8340'/%3E%3Crect%20x='1.7'%20y='-32.4'%20width='1.4'%20height='7.4'%20rx='0.7'%20fill='%23ab8340'/%3E%3Ccircle%20cx='0'%20cy='-7.4'%20r='1.05'%20fill='%23241d14'/%3E%3Cpath%20d='M0%20-1%20L0%20-6.5'%20stroke='%23241d14'%20stroke-width='0.9'/%3E%3C/g%3E%3C/svg%3E")
+      3 29,
+      crosshair;
   }
 
   /* Damp spreading under the surface: the diary is about to say something. */
@@ -613,5 +644,11 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* the book stops following the cursor rather than snapping to it */
+  .tilt {
+    --tilt-x: 0deg;
+    --tilt-y: 0deg;
   }
 }

@@ -62,7 +62,7 @@ export const OCRCanvas = ({
       ref={canvasRef}
       className={clsx(
         className,
-        !readonly && 'cursor-crosshair touch-none',
+        !readonly && 'cursor-pen touch-none',
         readonly && 'pointer-events-none',
       )}
       {...props}
