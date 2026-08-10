@@ -49,6 +49,9 @@ export const useAppStore = create<{
   // an apology in Jason's handwriting as though the diary had answered
   error: DiaryError | undefined;
   isReplying: boolean;
+  // the question behind the current page, kept so a failed turn can be asked again
+  // rather than rewritten by hand
+  lastPrompt: string | undefined;
 }>(() => ({
   isOpen: false,
   inputMode: 'handwriting',
@@ -56,6 +59,7 @@ export const useAppStore = create<{
   lineIndex: 0,
   error: undefined,
   isReplying: false,
+  lastPrompt: undefined,
 }));
 
 export const openDiary = (): void => useAppStore.setState({ isOpen: true });
@@ -85,6 +89,8 @@ export const beginReading = (): void =>
     replyMessage: undefined,
     error: undefined,
     lineIndex: 0,
+    // a fresh attempt: until the recogniser produces words there is nothing to ask again
+    lastPrompt: undefined,
   });
 
 export const endReading = (): void => useAppStore.setState({ isReplying: false });
@@ -97,6 +103,7 @@ export const dismissReply = (): void =>
 
 export const submitPromptAndStream = async (prompt: string): Promise<void> => {
   beginReading();
+  useAppStore.setState({ lastPrompt: prompt });
 
   // only committed to `history` once the diary actually answers, so a failed turn does
   // not leave a question hanging in front of the next one

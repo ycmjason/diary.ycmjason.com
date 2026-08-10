@@ -33,21 +33,31 @@ const Gathering = (): ReactNode => (
 );
 
 export const Page = (): ReactNode => {
-  const { inputMode, replyMessage, error, isReplying, lineIndex } = useAppStore();
+  const { inputMode, replyMessage, error, isReplying, lineIndex, lastPrompt } = useAppStore();
   const [hasInk, setHasInk] = useState(false);
 
   const hasResponse = replyMessage !== undefined || error !== undefined;
   const showingResponse = hasResponse || isReplying;
 
   const lines = replyMessage === undefined ? [] : toReplyLines(replyMessage, !isReplying);
-  const currentLine = lines[lineIndex];
-  const hasMoreLines = lineIndex < lines.length - 1;
-  const spokenLine = currentLine ?? error?.line;
+  const lastIndex = lines.length - 1;
+  // the finished split can be shorter than the streaming one, so the cursor can end up
+  // past the end; clamp rather than turn the page blank
+  const displayIndex = Math.min(lineIndex, Math.max(lastIndex, 0));
+  const hasMoreLines = lineIndex < lastIndex;
+  // one step past the last line: the answer is still on the page, and the next click closes it
+  const isArmed = lines.length > 0 && lineIndex > lastIndex;
+  const spokenLine = lines[displayIndex] ?? error?.line;
 
   // while the ink is still flowing there may be more to come, so clicking waits
   const onResponseClick = () => {
     if (hasMoreLines) return advanceReply();
     if (isReplying) return;
+    // a failed turn keeps its question, so the click that used to wipe the page asks again
+    if (error) return lastPrompt ? void onSubmit(lastPrompt) : dismissReply();
+    // the last line costs two clicks: one to arm, one to close. Overshooting the reveal
+    // used to destroy the answer outright, and there is no transcript to get it back from
+    if (!isArmed) return advanceReply();
     dismissReply();
   };
 
@@ -65,15 +75,13 @@ export const Page = (): ReactNode => {
     });
   };
 
-  const footerHint = showingResponse
-    ? hasMoreLines
-      ? 'Click to read on'
-      : isReplying
-        ? ''
-        : 'Click to clear the page'
-    : inputMode === 'keyboard'
-      ? 'Enter to let it soak in'
-      : '';
+  const footerHint = ((): string => {
+    if (!showingResponse) return inputMode === 'keyboard' ? 'Enter to let it soak in' : '';
+    if (hasMoreLines) return 'Click to read on';
+    if (isReplying) return '';
+    if (error) return lastPrompt ? 'Click to ask again' : 'Click to clear the page';
+    return isArmed ? 'Click again to close the page' : 'Click to close the page';
+  })();
 
   return (
     <div className="page">
@@ -96,7 +104,7 @@ export const Page = (): ReactNode => {
             >
               <div aria-live="polite" className="w-full">
                 {spokenLine ? (
-                  <Faded key={`${lineIndex}-${spokenLine}`} duration={LINE_FADE}>
+                  <Faded key={`${displayIndex}-${spokenLine}`} duration={LINE_FADE}>
                     <InkLine text={spokenLine} />
                   </Faded>
                 ) : (
