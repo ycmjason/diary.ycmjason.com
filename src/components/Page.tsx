@@ -103,8 +103,12 @@ export const Page = (): ReactNode => {
               className="flex h-full w-full cursor-pointer flex-col items-start gap-5 px-7 pt-8 pb-5 text-left text-ink"
             >
               <div aria-live="polite" className="w-full">
+                {/* the fade is keyed on the line, never on its text: while the ink is
+                    still flowing the text changes on every chunk, and keying on it
+                    remounted the line and restarted the wick a dozen times a reply.
+                    InkLine keys its own words, so growth is handled there. */}
                 {spokenLine ? (
-                  <Faded key={`${displayIndex}-${spokenLine}`} duration={LINE_FADE}>
+                  <Faded key={displayIndex} duration={LINE_FADE}>
                     <InkLine text={spokenLine} />
                   </Faded>
                 ) : (
