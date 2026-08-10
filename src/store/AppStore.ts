@@ -1,22 +1,70 @@
+import type { ModelMessage } from '@tanstack/ai';
 import { create } from 'zustand';
 import { streamText } from '../ai/streamText';
+import { toReplyLines } from '../utils/toReplyLines';
+
+// the endpaper only has room for so many; the paper forgets the rest
+const MAX_ECHOES = 5;
+
+/**
+ * The diary remembers the conversation, but only the last few turns: free models have
+ * small context windows, and the pages before that are as good as closed.
+ */
+const MAX_HISTORY = 12;
+
+// ponytail: module-level, not store state — nothing renders it
+let history: ModelMessage[] = [];
+
+/**
+ * A free model that is overloaded does not always fail — sometimes the stream simply
+ * never produces anything and never closes, which leaves the diary thinking forever.
+ */
+const SILENCE_LIMIT = 20_000;
+
+const withDeadline = async <T>(work: Promise<T>): Promise<T> => {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error('The diary went quiet.')), SILENCE_LIMIT);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+export type DiaryError = {
+  // what the diary says, in its own voice
+  line: string;
+  // what actually went wrong, in plain English
+  reason: string;
+};
 
 export const useAppStore = create<{
+  isOpen: boolean;
   inputMode: 'keyboard' | 'handwriting';
   // raw streamed text; the UI reveals it a line at a time via toReplyLines
   replyMessage: string | undefined;
   lineIndex: number;
   // kept apart from replyMessage so the UI can say "this failed" instead of rendering
   // an apology in Jason's handwriting as though the diary had answered
-  errorMessage: string | undefined;
+  error: DiaryError | undefined;
   isReplying: boolean;
+  // what you have asked so far, newest first, ghosted onto the endpaper
+  echoes: string[];
 }>(() => ({
+  isOpen: false,
   inputMode: 'handwriting',
   replyMessage: undefined,
   lineIndex: 0,
-  errorMessage: undefined,
+  error: undefined,
   isReplying: false,
+  echoes: [],
 }));
+
+export const openDiary = (): void => useAppStore.setState({ isOpen: true });
 
 export const toggleInputMode = (): void => {
   useAppStore.setState(({ inputMode }) => ({
@@ -29,21 +77,50 @@ export const toggleInputMode = (): void => {
   }));
 };
 
-export const reportError = (errorMessage: string): void => useAppStore.setState({ errorMessage });
+export const reportError = (error: DiaryError): void =>
+  useAppStore.setState({ error, replyMessage: undefined, lineIndex: 0 });
+
+/**
+ * The page is blank again but the words are still in the air: recognition may still be
+ * running. The diary has to look busy from the moment the ink goes, not from the
+ * moment the model is reached.
+ */
+export const beginReading = (): void =>
+  useAppStore.setState({
+    isReplying: true,
+    replyMessage: undefined,
+    error: undefined,
+    lineIndex: 0,
+  });
+
+export const endReading = (): void => useAppStore.setState({ isReplying: false });
 
 export const advanceReply = (): void =>
   useAppStore.setState(({ lineIndex }) => ({ lineIndex: lineIndex + 1 }));
 
 export const dismissReply = (): void =>
-  useAppStore.setState({ replyMessage: undefined, errorMessage: undefined, lineIndex: 0 });
+  useAppStore.setState({ replyMessage: undefined, error: undefined, lineIndex: 0 });
 
 export const submitPromptAndStream = async (prompt: string): Promise<void> => {
-  useAppStore.setState({ isReplying: true, errorMessage: undefined, lineIndex: 0 });
+  useAppStore.setState(state => ({
+    isReplying: true,
+    replyMessage: undefined,
+    error: undefined,
+    lineIndex: 0,
+    echoes: [prompt, ...state.echoes].slice(0, MAX_ECHOES),
+  }));
+
+  // only committed to `history` once the diary actually answers, so a failed turn does
+  // not leave a question hanging in front of the next one
+  const turn: ModelMessage[] = [...history, { role: 'user', content: prompt }];
 
   try {
-    const stream = await streamText(prompt);
+    const stream = await withDeadline(streamText(turn));
+    const chunks = stream[Symbol.asyncIterator]();
 
-    for await (const chunk of stream) {
+    for (;;) {
+      const { done, value: chunk } = await withDeadline(chunks.next());
+      if (done) break;
       if (chunk.type === 'TEXT_MESSAGE_CONTENT') {
         useAppStore.setState(state => ({
           replyMessage: `${state.replyMessage ?? ''}${chunk.delta}`,
@@ -53,14 +130,26 @@ export const submitPromptAndStream = async (prompt: string): Promise<void> => {
       }
     }
 
-    if (!useAppStore.getState().replyMessage) {
+    const written = useAppStore.getState().replyMessage;
+    if (!written || toReplyLines(written, true).length === 0) {
       // reasoning models can burn the whole token budget thinking and never speak
-      reportError('The model thought about it and never actually answered. Try again?');
+      reportError({
+        line: 'It thought about it, and thought better of it.',
+        reason: 'The model spent its whole budget reasoning and never wrote an answer. Ask again.',
+      });
+      return;
     }
+
+    history = [...turn, { role: 'assistant', content: written } as ModelMessage].slice(
+      -MAX_HISTORY,
+    );
   } catch {
-    // every fallback model failed: usually the day's free quota, or the whole free pool
-    // rate-limited upstream
-    reportError('Every free model is busy or rate-limited right now. Try again in a moment.');
+    // every fallback model failed, or none of them ever spoke: usually the day's free
+    // quota, or the whole free pool rate-limited upstream
+    reportError({
+      line: 'The ink will not come.',
+      reason: 'Every free model is busy, rate-limited, or not answering. Try again in a moment.',
+    });
   } finally {
     useAppStore.setState({ isReplying: false });
   }

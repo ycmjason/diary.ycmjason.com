@@ -1,75 +1,96 @@
-import { type HTMLAttributes, useRef, useState } from 'react';
-import { clsx } from '../utils/clsx';
+import { type HTMLAttributes, useEffect, useRef } from 'react';
+import type { HandwritingRecognizerCanvasController } from '../handwriting/HandwritingRecognizerCanvasController';
 import { OCRCanvas } from './OCRCanvas';
 
+/**
+ * Waits for the hand to stop, lets the paper drink the ink, and submits whatever the
+ * strokes said. Recognition runs during the absorption so the two costs overlap.
+ */
 export const OCRCanvasWithTimeout = ({
   timeout,
   onRecognized,
   onRecognizeFailed,
-  className,
+  onInkChange,
+  onPageDrunk,
   readonly,
   ...props
 }: {
   timeout: number;
   onRecognized: (e: { text: string }) => void;
   onRecognizeFailed: () => void;
+  /** fires when the page goes from blank to written on, and back */
+  onInkChange?: (hasInk: boolean) => void;
+  /** the ink is gone but the words are not read yet */
+  onPageDrunk?: () => void;
   readonly?: boolean;
 } & HTMLAttributes<HTMLCanvasElement>) => {
-  const [isDrawEnded, setIsEnded] = useState(false);
-  const debounceAbortControllerRef = useRef<AbortController>(null);
-  const transitionEndHandlerRef = useRef<() => void>(null);
+  const pendingRef = useRef<{ timer: number; abort: AbortController } | null>(null);
+
+  const cancelPending = () => {
+    if (!pendingRef.current) return;
+    clearTimeout(pendingRef.current.timer);
+    pendingRef.current.abort.abort();
+    pendingRef.current = null;
+  };
+
+  const onInkChangeRef = useRef(onInkChange);
+  onInkChangeRef.current = onInkChange;
+
+  useEffect(
+    () => () => {
+      // a canvas that goes away takes its ink with it, so the hint comes back
+      onInkChangeRef.current?.(false);
+      const pending = pendingRef.current;
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pending.abort.abort();
+    },
+    [],
+  );
 
   return (
     <OCRCanvas
       readonly={readonly}
-      onTransitionEnd={() => {
-        transitionEndHandlerRef.current?.();
-      }}
       onDrawStart={() => {
-        setIsEnded(false);
-        debounceAbortControllerRef.current?.abort();
+        cancelPending();
+        onInkChange?.(true);
       }}
-      onDrawEnd={({ canvasController }) => {
-        setIsEnded(true);
+      onDrawEnd={({
+        canvasController,
+      }: {
+        canvasController: HandwritingRecognizerCanvasController;
+      }) => {
+        cancelPending();
+        const abort = new AbortController();
+        const timer = window.setTimeout(async () => {
+          if (abort.signal.aborted) return;
 
-        const abortController = new AbortController();
-        debounceAbortControllerRef.current?.abort();
-        debounceAbortControllerRef.current = abortController;
+          // start the round trip before the ink goes, so the wait is shared
+          const recognition = canvasController.recognize();
+          // an abort mid-flight is the user drawing again, not a failure
+          recognition.catch(() => {});
 
-        transitionEndHandlerRef.current = async () => {
-          // important to clear the transitionEndHandlerRef first to avoid double firing of this handler
-          // this is because transtionEnd fires for each property transition
-          transitionEndHandlerRef.current = null;
-          if (abortController.signal.aborted) return;
+          await canvasController.absorb();
+          if (abort.signal.aborted) return;
+
+          // The ink is gone, so there is nothing left to take back: from here the
+          // submission is committed. Dropping the pending entry matters because
+          // onPageDrunk swaps this canvas out for the reply, and the unmount would
+          // otherwise abort the very submission that caused it.
+          pendingRef.current = null;
+          canvasController.clear();
+          onInkChange?.(false);
+          onPageDrunk?.();
 
           try {
-            const text = await canvasController.recognize();
-            if (abortController.signal.aborted) return;
-            onRecognized({ text });
+            onRecognized({ text: await recognition });
           } catch {
-            // an abort mid-flight is the user drawing again, not a failure
-            if (abortController.signal.aborted) return;
             onRecognizeFailed();
           }
+        }, timeout);
 
-          // clear either way, otherwise a failed recognition leaves the canvas faded out
-          canvasController.clear();
-          setIsEnded(false);
-        };
+        pendingRef.current = { timer, abort };
       }}
-      style={
-        isDrawEnded
-          ? {
-              transitionDuration: `${timeout * 0.4}ms`,
-              transitionDelay: `${timeout * 0.6}ms`,
-              filter: 'opacity(0) blur(var(--blur-xs)',
-            }
-          : {
-              transitionDuration: '350ms',
-              filter: 'opacity(1)',
-            }
-      }
-      className={clsx('transition-filter', className)}
       {...props}
     />
   );

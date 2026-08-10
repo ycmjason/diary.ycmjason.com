@@ -23,14 +23,36 @@ const GOOGLE_HANDWRITING_API =
   'https://www.google.com/inputtools/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8';
 
 export type HandwritingRecognizerCanvasControllerOptions = {
+  /** the nib itself */
   strokeStyle?: string;
+  /** the halo that wicks out into the fibre around it */
+  bleedStyle?: string;
   lineWidth?: number;
   onDrawStart?: () => void;
   onDrawEnd?: () => void;
 };
 
-const DEFAULT_LINE_WIDTH = 3;
+const DEFAULT_LINE_WIDTH = 2.6;
 const DEFAULT_STROKE_STYLE = 'black';
+
+/** how far the nib travels between samples before the line starts to starve */
+const STARVE_DISTANCE = 26;
+/** two passes: a wide faint halo, and a tighter darker one hugging the line */
+const BLEED_PASSES = [
+  { ratio: 4.2, alpha: 0.038 },
+  { ratio: 2.3, alpha: 0.1 },
+];
+
+/** how long the paper takes to drink a page of ink */
+const ABSORB_DURATION = 1150;
+/** how far the ink sinks, in CSS pixels, as it goes */
+const ABSORB_SINK = 7;
+
+/** the recognition service can accept the request and then never answer */
+const RECOGNISE_TIMEOUT = 12_000;
+
+const clamp = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));
+
 export class HandwritingRecognizerCanvasController {
   canvas: HTMLCanvasElement;
   #destroyed = false;
@@ -38,10 +60,25 @@ export class HandwritingRecognizerCanvasController {
   #currentStroke: Point[] = [];
   #strokes: Stroke[] = [];
   #_isDrawing = false;
+  /** CSS pixels; the backing store is this times the device pixel ratio */
+  #width = 0;
+  #height = 0;
+  #dpr = 1;
+  /** mottled alpha mask: paper does not drink evenly */
+  #blotter: HTMLCanvasElement | null = null;
+  /** the page is mid-swallow: it takes no new ink and must not be resized */
+  #absorbing = false;
+  #frame: number | null = null;
+  #resizePending = false;
 
   readonly = false;
 
   readonly destroy: () => void;
+
+  get hasInk(): boolean {
+    return this.#strokes.length > 0 || this.#currentStroke.length > 0;
+  }
+
   get #isDrawing(): boolean {
     return this.#_isDrawing;
   }
@@ -64,19 +101,42 @@ export class HandwritingRecognizerCanvasController {
     if (!ctx) throw new Error('Could not get canvas context');
     this.#canvasContext = ctx;
 
-    this.#setupCanvas();
+    this.resize();
     const detachEventListener = this.#attachEventListeners();
     this.destroy = () => {
       detachEventListener();
+      if (this.#frame !== null) cancelAnimationFrame(this.#frame);
       this.#destroyed = true;
     };
   }
 
-  #setupCanvas() {
-    this.#canvasContext.strokeStyle = this.#options.strokeStyle ?? DEFAULT_STROKE_STYLE;
-    this.#canvasContext.lineCap = 'round';
-    this.#canvasContext.lineJoin = 'round';
-    this.#canvasContext.lineWidth = this.#options.lineWidth ?? DEFAULT_LINE_WIDTH;
+  /**
+   * Sizes the backing store to the element's real pixels. Anything already drawn is
+   * lost, which is why this only runs when the element's box actually changed.
+   */
+  resize(): void {
+    // resizing reallocates the backing store, which would leave the absorption
+    // animation blitting an old snapshot onto a new canvas
+    if (this.#absorbing) {
+      this.#resizePending = true;
+      return;
+    }
+    const { width, height } = this.canvas.getBoundingClientRect();
+    if (width === 0 || height === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (width === this.#width && height === this.#height && dpr === this.#dpr) return;
+
+    this.#width = width;
+    this.#height = height;
+    this.#dpr = dpr;
+    this.canvas.width = Math.round(width * dpr);
+    this.canvas.height = Math.round(height * dpr);
+    this.#blotter = null;
+
+    const ctx = this.#canvasContext;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
   }
 
   #attachEventListeners(): () => void {
@@ -122,22 +182,50 @@ export class HandwritingRecognizerCanvasController {
     };
   }
 
+  /**
+   * One segment, drawn twice: a wide faint halo for the ink wicking sideways through
+   * the fibre, then the nib on top. A fast hand starves the line thinner.
+   */
+  #drawSegment(from: Point, to: Point): void {
+    const ctx = this.#canvasContext;
+    const base = this.#options.lineWidth ?? DEFAULT_LINE_WIDTH;
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    const width = clamp(base * (1.25 - distance / STARVE_DISTANCE), base * 0.5, base * 1.25);
+
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+
+    ctx.strokeStyle = this.#options.bleedStyle ?? this.#options.strokeStyle ?? DEFAULT_STROKE_STYLE;
+    for (const { ratio, alpha } of BLEED_PASSES) {
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width * ratio;
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = width;
+    ctx.strokeStyle = this.#options.strokeStyle ?? DEFAULT_STROKE_STYLE;
+    ctx.stroke();
+  }
+
   #startStroke(e: Pick<MouseEvent, 'clientX' | 'clientY'>) {
-    if (this.readonly) return;
+    if (this.readonly || this.#absorbing) return;
     this.#isDrawing = true;
     const point = this.#getPointFromEvent(e);
     this.#currentStroke = [point];
-    this.#canvasContext.beginPath();
-    this.#canvasContext.moveTo(point.x, point.y);
+    // a nib set down leaves a dot even if the hand never moves
+    this.#drawSegment(point, point);
   }
 
   #continueStroke(e: Pick<MouseEvent, 'clientX' | 'clientY'>) {
-    if (this.readonly) return;
+    if (this.readonly || this.#absorbing) return;
     if (!this.#isDrawing) return;
+    const previous = this.#currentStroke[this.#currentStroke.length - 1];
+    if (!previous) return;
     const point = this.#getPointFromEvent(e);
     this.#currentStroke.push(point);
-    this.#canvasContext.lineTo(point.x, point.y);
-    this.#canvasContext.stroke();
+    this.#drawSegment(previous, point);
   }
 
   #endStroke() {
@@ -169,11 +257,122 @@ export class HandwritingRecognizerCanvasController {
     this.#endStroke();
   }
 
+  /** Soft overlapping blots. Drawn once per size and reused for every absorption. */
+  #getBlotter(): HTMLCanvasElement {
+    if (this.#blotter) return this.#blotter;
+    const { width, height } = this.canvas;
+    const blotter = document.createElement('canvas');
+    blotter.width = width;
+    blotter.height = height;
+    const ctx = blotter.getContext('2d');
+    if (ctx) {
+      const count = Math.round((width * height) / 9000);
+      for (let i = 0; i < count; i++) {
+        const x = Math.random() * width;
+        const y = Math.random() * height;
+        const radius = (12 + Math.random() * 46) * this.#dpr;
+        const alpha = 0.25 + Math.random() * 0.75;
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        gradient.addColorStop(0, `rgba(0,0,0,${alpha})`);
+        gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    this.#blotter = blotter;
+    return blotter;
+  }
+
+  /**
+   * The page drinks whatever is on it: the ink sinks a few pixels, spreads, and is
+   * eaten away in patches rather than fading out uniformly. Resolves once the paper
+   * is blank again. The strokes are kept, so recognition can still run afterwards.
+   */
+  absorb(): Promise<void> {
+    const { width, height } = this.canvas;
+    if (!this.hasInk || width === 0) return Promise.resolve();
+
+    // CSS cannot switch off a requestAnimationFrame loop, so honour the preference here
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.#canvasContext.save();
+      this.#canvasContext.setTransform(1, 0, 0, 1, 0, 0);
+      this.#canvasContext.clearRect(0, 0, width, height);
+      this.#canvasContext.restore();
+      return Promise.resolve();
+    }
+
+    const snapshot = document.createElement('canvas');
+    snapshot.width = width;
+    snapshot.height = height;
+    snapshot.getContext('2d')?.drawImage(this.canvas, 0, 0);
+
+    const blotter = this.#getBlotter();
+    const ctx = this.#canvasContext;
+    const sink = ABSORB_SINK * this.#dpr;
+    this.#absorbing = true;
+
+    return new Promise(resolve => {
+      const start = performance.now();
+
+      const done = () => {
+        this.#frame = null;
+        this.#absorbing = false;
+        // a viewport change during the swallow was deferred; it is safe now
+        if (this.#resizePending) {
+          this.#resizePending = false;
+          this.resize();
+        }
+        resolve();
+      };
+
+      const frame = (now: number) => {
+        if (this.#destroyed) return done();
+        const progress = clamp((now - start) / ABSORB_DURATION, 0, 1);
+        // fast at first, then the last of it lingers in the fibre
+        const eased = 1 - (1 - progress) ** 2;
+
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        ctx.filter = `blur(${(eased * 1.1).toFixed(2)}px)`;
+        ctx.drawImage(snapshot, 0, eased * sink);
+        ctx.filter = 'none';
+
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.globalAlpha = clamp(eased * 1.9, 0, 1);
+        ctx.drawImage(blotter, 0, 0);
+
+        // nothing may linger: the last third takes whatever the blots missed
+        ctx.globalAlpha = clamp((eased - 0.7) / 0.3, 0, 1);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+
+        if (progress < 1) {
+          requestAnimationFrame(frame);
+          return;
+        }
+        ctx.clearRect(0, 0, width, height);
+        resolve();
+      };
+
+      requestAnimationFrame(frame);
+    });
+  }
+
   clear() {
-    this.#canvasContext.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const ctx = this.#canvasContext;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.restore();
     this.#strokes = [];
     this.#currentStroke = [];
-    this.#isDrawing = false;
+    // straight to the field: the setter would fire onDrawEnd and queue another read
+    this.#_isDrawing = false;
   }
 
   #formatTracesForAPI(): [number[], number[], number[]][] {
@@ -194,13 +393,15 @@ export class HandwritingRecognizerCanvasController {
       headers: {
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(RECOGNISE_TIMEOUT),
       body: JSON.stringify({
         options: 'enable_pre_space',
         requests: [
           {
             writing_guide: {
-              writing_area_width: options.width || this.canvas.width,
-              writing_area_height: options.height || this.canvas.height,
+              // strokes are recorded in CSS pixels, so the guide must be too
+              writing_area_width: options.width || this.#width,
+              writing_area_height: options.height || this.#height,
             },
             ink: this.#formatTracesForAPI(),
             language: options.language ?? 'en',

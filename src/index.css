@@ -1,27 +1,612 @@
 @import "tailwindcss";
 
-@theme {
-  --color-diary-closed-bg: hsl(0 0% 10%); /* Dark leather-like background */
-  --color-diary-closed-text: hsl(0 0% 90%); /* Faded parchment white */
-  --color-diary-closed-border: hsl(0 0% 29%); /* Aged metallic grey */
-  --color-diary-closed-accent: hsl(36 35% 30%); /* Muted gold for an old magic feel */
-  --color-diary-closed-hover: hsl(45 90% 50%); /* Enchanted golden ink effect */
-  --color-diary-opened-bg: #dad3b7;
-  --color-diary-opened-text: #2b1b0f;
-
-  --font-family-cursive: "Caveat", cursive;
-  --font-family-normal: "Special Elite", serif;
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./assets/fonts/eb-garamond-italic-400_500-0.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-html,
-body {
-  font-family: var(--font-family-normal);
-  font-weight: 400;
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./assets/fonts/eb-garamond-italic-400_500-1.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "EB Garamond";
   font-style: normal;
-  letter-spacing: 0.15rem;
-  background-color: var(--color-stone-500);
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/eb-garamond-normal-400_600-2.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-button {
-  cursor: pointer;
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./assets/fonts/eb-garamond-normal-400_600-3.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Petit Formal Script";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/petit-formal-script-normal-400-0.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Petit Formal Script";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/petit-formal-script-normal-400-1.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "La Belle Aurore";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/la-belle-aurore-normal-400-0.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "La Belle Aurore";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/la-belle-aurore-normal-400-1.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  /* The desk the diary lies on, and the one warm light above it. */
+  --color-ground: #0b0a09;
+  --color-candle: #c8963f;
+
+  /* The object: worn black bookbinding leather, rubbed grey-brown at the corners. */
+  --color-leather: #16130f;
+  --color-gilt: #8a6a2f;
+
+  /* Inside: pale cotton rag, not aged parchment. */
+  --color-page: #efe7d5;
+  --color-turnin: #241d16;
+  /* pencil, because ink does not show on a dark paste-down */
+  --color-pencil: #c3b8a6;
+
+  /* Quink blue-black: violet-blue while wet, near-black once the fibre takes it. */
+  --color-ink: #131c2e;
+  --color-ink-wet: #1b2b4b;
+  --color-ink-faded: #55535f;
+  --color-ink-ghost: #6a6775;
+
+  /* Three hands. The diary's, yours, and the stationer's printed matter. */
+  --font-hand: "Petit Formal Script", cursive;
+  --font-yours: "La Belle Aurore", cursive;
+  --font-print: "EB Garamond", serif;
+
+  /* One page. Everything else is derived from it. */
+  --page-h: clamp(380px, 74svh, 660px);
+  --page-w: calc(var(--page-h) / 1.42);
+}
+
+@theme {
+  --animate-candle: candle 11s ease-in-out infinite;
+  --animate-wick: wick 900ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  --animate-breathe: breathe 2.4s ease-in-out infinite;
+}
+
+@layer base {
+  :root {
+    --leather-texture: url("./assets/leather.webp");
+    --paper-texture: url("./assets/paper.webp");
+    --marble-texture: url("./assets/endpaper.webp");
+    --gold-texture: url("./assets/gold.webp");
+    --foreedge-texture: url("./assets/foreedge.webp");
+    /* how thick the text block is, and therefore how far the covers stand apart */
+    --block: 13px;
+    /* the groove between board and spine */
+    --joint: 11px;
+  }
+
+  /* Phone: the diary is held, not laid out. One page, cover folded back. */
+  @media (width < 48rem) {
+    :root {
+      --page-w: calc(100vw - 1.75rem);
+      /* a tall pocket diary: as much of the screen as the proportion allows */
+      --page-h: min(calc(100svh - 2.25rem), calc(var(--page-w) * 1.8));
+    }
+  }
+
+  html,
+  body {
+    background-color: var(--color-ground);
+    font-family: var(--font-print);
+    color: var(--color-page);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* Browser surfaces belong to the diary too. */
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-ink-wet) 24%, transparent);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+    border-radius: 1px;
+  }
+
+  /* on the unlit desk the ink ring would vanish, so that one is gilt */
+  .on-dark:focus-visible {
+    outline-color: var(--color-candle);
+  }
+
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--color-ink) 28%, transparent);
+    border-radius: 999px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-ink) 28%, transparent) transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* ── The desk ──────────────────────────────────────────────────────────── */
+
+  .stage {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    perspective: 2200px;
+    perspective-origin: 50% 44%;
+    background: radial-gradient(
+      118% 88% at 50% 36%,
+      #221a11 0%,
+      #14100c 38%,
+      #0b0a09 74%,
+      #060505 100%
+    );
+  }
+
+  /* One candle, off to the left, never quite steady. */
+  .candlelight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        26% 22% at 39% 20%,
+        color-mix(in oklab, var(--color-candle) 15%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        62% 54% at 45% 30%,
+        color-mix(in oklab, var(--color-candle) 9%, transparent),
+        transparent 74%
+      );
+    animation: var(--animate-candle);
+  }
+
+  /* ── The object ────────────────────────────────────────────────────────── */
+
+  .book {
+    position: relative;
+    width: calc(var(--page-w) * 2);
+    height: var(--page-h);
+    transform-style: preserve-3d;
+    /* shut, the diary sits centred on its front cover and turned enough to
+       show the spine — a book photographed square-on has no thickness */
+    transform: translateX(calc(var(--page-w) * -0.5 + var(--joint) / 2)) rotateY(-9deg)
+      rotateX(2deg);
+    transition: transform 1000ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .book[data-open="true"] {
+    transform: translateX(0) rotateY(0deg) rotateX(0deg);
+  }
+
+  .book-shadow {
+    position: absolute;
+    left: -3%;
+    right: -3%;
+    bottom: -34px;
+    height: 84px;
+    border-radius: 50%;
+    background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.85), transparent 72%);
+    filter: blur(17px);
+    transform: translateZ(-40px);
+  }
+
+  .spine {
+    position: absolute;
+    left: calc(50% - var(--joint));
+    top: -8px;
+    width: var(--joint);
+    height: calc(100% + 16px);
+    background:
+      linear-gradient(to right, rgba(0, 0, 0, 0.85), rgba(90, 76, 54, 0.42) 42%, rgba(0, 0, 0, 0.9)),
+      var(--leather-texture), var(--color-leather);
+    background-size: cover;
+    transform: translateZ(-3px);
+  }
+
+  /* the raised band a sewn spine carries across its middle */
+  .spine::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      transparent 26%,
+      rgba(120, 102, 74, 0.22) 30%,
+      rgba(0, 0, 0, 0.5) 34%,
+      transparent 38%,
+      transparent 62%,
+      rgba(120, 102, 74, 0.22) 66%,
+      rgba(0, 0, 0, 0.5) 70%,
+      transparent 74%
+    );
+  }
+
+  /* The text block: one page, and the fore-edge of everything behind it. */
+  .text-block {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--page-w);
+    height: 100%;
+  }
+
+  .text-block::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    right: calc(var(--block) * -1);
+    bottom: 2px;
+    width: var(--block);
+    border-radius: 0 2px 2px 0;
+    background:
+      linear-gradient(to right, rgba(10, 8, 6, 0.62), rgba(10, 8, 6, 0.42)),
+      var(--foreedge-texture) center / 100% 100%;
+    box-shadow:
+      inset -5px 0 9px rgba(0, 0, 0, 0.75),
+      inset 4px 0 6px rgba(0, 0, 0, 0.5),
+      3px 0 12px rgba(0, 0, 0, 0.7);
+  }
+
+  /* ── The cover, and its inside face ────────────────────────────────────── */
+
+  .cover {
+    position: absolute;
+    top: -8px;
+    left: calc(50% - var(--joint));
+    width: calc(var(--page-w) + 9px);
+    height: calc(100% + 16px);
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    transform: rotateY(0deg) translateZ(4px);
+    transition: transform 1000ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .book[data-open="true"] .cover {
+    transform: rotateY(-180deg) translateZ(4px);
+  }
+
+  .cover-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    overflow: hidden;
+    border-radius: 3px 6px 6px 3px;
+  }
+
+  .cover-face--front {
+    background:
+      radial-gradient(115% 96% at 33% 19%, rgba(255, 236, 205, 0.11), transparent 56%),
+      linear-gradient(rgba(9, 8, 6, 0.44), rgba(9, 8, 6, 0.44)), var(--leather-texture),
+      var(--color-leather);
+    background-size: cover;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 240, 214, 0.05),
+      inset -3px 0 10px rgba(0, 0, 0, 0.6),
+      0 26px 50px -18px rgba(0, 0, 0, 0.9);
+  }
+
+  /* The blind-tooled panel line every stationer pressed into a cover in 1943. */
+  .cover-face--front::after {
+    content: "";
+    position: absolute;
+    inset: 15px;
+    border: 1px solid rgba(0, 0, 0, 0.6);
+    border-radius: 2px;
+    box-shadow:
+      inset 0 0 0 1px rgba(214, 190, 150, 0.055),
+      0 0 0 1px rgba(214, 190, 150, 0.045);
+    pointer-events: none;
+  }
+
+  /* Gold leaf pressed into the hide, rubbed thin by handling. */
+  .gilt {
+    color: #ab8340;
+  }
+
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    .gilt {
+      background: var(--gold-texture) center / 340px;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      /* the leaf sits in a stamped well: dark under, a thread of light above */
+      filter: drop-shadow(0 1px 0.5px rgba(0, 0, 0, 0.95))
+        drop-shadow(0 -1px 0 rgba(214, 190, 150, 0.13));
+    }
+  }
+
+  /* the same leaf, drawn as a rule rather than as letters */
+  .gilt-rule {
+    background: var(--gold-texture) center / 340px;
+    box-shadow:
+      0 1px 0.5px rgba(0, 0, 0, 0.95),
+      0 -1px 0 rgba(214, 190, 150, 0.1);
+  }
+
+  /* The leather turned in over the board edge, before the paper goes down. */
+  .cover-face--back {
+    transform: rotateY(180deg);
+    background:
+      linear-gradient(to left, rgba(0, 0, 0, 0.5), transparent 14%), var(--leather-texture),
+      var(--color-turnin);
+    background-size: cover;
+    border-radius: 6px 3px 3px 6px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  }
+
+  /* The pastedown: marbled paper, glued down inside the turn-ins. */
+  .pastedown {
+    position: absolute;
+    inset: 14px 13px 14px 16px;
+    /* the marbling is decoration, not the loudest thing on the spread */
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.6),
+      inset 0 0 34px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(214, 190, 150, 0.09);
+  }
+
+  /* Combed marbling, cooled and dropped below the page and the plate: OWN-WORLD
+     rules out parchment brown, and the swirl is not the subject. Its own layer,
+     because a filter on the board would drain the colour out of the label too. */
+  .pastedown::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(rgba(11, 11, 14, 0.66), rgba(11, 11, 14, 0.66)),
+      var(--marble-texture) center / cover;
+    filter: saturate(0.4);
+  }
+
+  .pastedown > * {
+    position: relative;
+  }
+
+  /* ── The page ──────────────────────────────────────────────────────────── */
+
+  .page {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background:
+      linear-gradient(
+        to right,
+        rgba(74, 58, 33, 0.62),
+        rgba(105, 86, 55, 0.26) 4%,
+        rgba(140, 118, 80, 0.09) 9%,
+        transparent 16%
+      ),
+      radial-gradient(
+        90% 70% at 38% 24%,
+        color-mix(in oklab, var(--color-candle) 9%, transparent),
+        transparent 72%
+      ),
+      var(--paper-texture), var(--color-page);
+    background-size: cover, cover, 420px, cover;
+    background-blend-mode: multiply, screen, multiply, normal;
+    border-radius: 1px 4px 4px 1px;
+    box-shadow: inset 0 0 44px rgba(109, 90, 63, 0.16);
+  }
+
+  /* Phone: one page wide, and the cover swings clean out of frame. */
+  @media (width < 48rem) {
+    .book,
+    .book[data-open="true"] {
+      width: var(--page-w);
+      transform: none;
+    }
+
+    .cover {
+      left: 0;
+      width: calc(100% + 8px);
+    }
+
+    .spine {
+      left: -10px;
+    }
+
+    .text-block {
+      width: 100%;
+    }
+  }
+
+  /* Damp spreading under the surface: the diary is about to say something. */
+  .bloom {
+    position: relative;
+    width: clamp(3.4rem, 6vw, 4.6rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 50% 50%,
+      color-mix(in oklab, var(--color-ink) 62%, transparent),
+      color-mix(in oklab, var(--color-ink) 30%, transparent) 44%,
+      color-mix(in oklab, var(--color-ink) 8%, transparent) 68%,
+      transparent 78%
+    );
+    filter: blur(2.4px);
+    animation: bloom 2.4s ease-in-out infinite;
+  }
+
+  /* the wet ring the fibre pushes ahead of the stain */
+  .bloom::after {
+    content: "";
+    position: absolute;
+    inset: -18%;
+    border-radius: 50%;
+    border: 1px solid color-mix(in oklab, var(--color-ink) 22%, transparent);
+    animation: bloom-ring 2.4s ease-out infinite;
+  }
+
+  /* A gummed label, pasted crooked inside the cover in 1943 and never straightened. */
+  .bookplate {
+    background:
+      radial-gradient(80% 60% at 30% 20%, rgba(255, 249, 235, 0.5), transparent 70%),
+      var(--paper-texture), var(--color-page);
+    background-size: cover, 300px, cover;
+    background-blend-mode: soft-light, multiply, normal;
+    box-shadow:
+      0 1px 0 rgba(255, 245, 225, 0.12),
+      0 7px 16px -9px rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* Ink welling up through the fibre: diffuse and pale, then sharp and dark. */
+@keyframes wick {
+  0% {
+    opacity: 0;
+    filter: blur(7px);
+    color: color-mix(in oklab, var(--color-ink-wet) 34%, var(--color-page));
+    transform: translateY(3px) scale(1.015);
+  }
+  55% {
+    opacity: 1;
+    filter: blur(2.2px);
+    color: var(--color-ink-wet);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    color: var(--color-ink);
+    transform: none;
+  }
+}
+
+@keyframes candle {
+  0%,
+  100% {
+    opacity: 0.94;
+  }
+  17% {
+    opacity: 1;
+  }
+  31% {
+    opacity: 0.9;
+  }
+  46% {
+    opacity: 0.99;
+  }
+  63% {
+    opacity: 0.92;
+  }
+  81% {
+    opacity: 0.97;
+  }
+}
+
+@keyframes bloom {
+  0%,
+  100% {
+    transform: scale(0.62);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes bloom-ring {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

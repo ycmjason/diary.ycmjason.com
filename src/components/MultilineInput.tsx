@@ -40,11 +40,7 @@ export const MultilineInput = ({
   return (
     // ponytail: <label> focuses its control on click natively — no onClick, no a11y shims
     <label
-      className={clsx(
-        'flex h-full w-full items-center justify-center rounded-md border p-2 text-center',
-        !readonly && 'focus-within:ring focus-within:ring-amber-600',
-        className,
-      )}
+      className={clsx('flex h-full w-full items-center justify-center text-center', className)}
       {...props}
     >
       <textarea
@@ -53,12 +49,12 @@ export const MultilineInput = ({
         value={value}
         onChange={e => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Type something..."
+        placeholder="Ask the diary something…"
         rows={1}
         style={{ minHeight: '40px' }}
         {...textareaProps}
         className={clsx(
-          'w-full resize-none overflow-hidden bg-transparent outline-none',
+          'w-full resize-none overflow-hidden bg-transparent caret-ink-wet outline-none placeholder:text-ink-faded/55',
           textareaProps.className,
         )}
         enterKeyHint="send"

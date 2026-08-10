@@ -1,4 +1,4 @@
-import { chat, toolDefinition } from '@tanstack/ai';
+import { chat, type ModelMessage, toolDefinition } from '@tanstack/ai';
 import { createOpenRouterText } from '@tanstack/ai-openrouter';
 import SYSTEM_PROMPT from './SYSTEM_PROMPT?raw';
 
@@ -52,7 +52,7 @@ const cvPromise = fetch(CV_URL)
   .catch(() => '');
 const modelIdsPromise = getModelIds().catch((): [OpenRouterModel] => [FREE_ROUTER]);
 
-export const streamText = async (prompt: string) => {
+export const streamText = async (messages: ModelMessage[]) => {
   const [cv, models] = await Promise.all([cvPromise, modelIdsPromise]);
   const [modelId] = models;
 
@@ -62,7 +62,7 @@ export const streamText = async (prompt: string) => {
       `Today's date: ${new Date().toISOString()}\n${SYSTEM_PROMPT}`,
       ...(cv ? [`### Jason Yu's CV\n\n${cv}`] : []),
     ],
-    messages: [{ role: 'user', content: prompt }],
+    messages,
     tools: [NOOP_TOOL],
     modelOptions: {
       temperature: 0.7,

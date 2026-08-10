@@ -29,12 +29,21 @@ assert.deepEqual(
 );
 
 // a short single line is left alone rather than chopped up
-assert.deepEqual(toReplyLines('London, UK! 🇬🇧', true), ['London, UK! 🇬🇧']);
+assert.deepEqual(toReplyLines('London, UK!', true), ['London, UK!']);
 
 // blank lines and stray indentation from the model are dropped
 assert.deepEqual(toReplyLines('  Ramen first.  \n\n\n  Sushi second.  \n', true), [
   'Ramen first.',
   'Sushi second.',
 ]);
+
+// models garnish with emoji; a fountain pen cannot draw one
+assert.deepEqual(toReplyLines('Deno is underrated 🔥\nNode is legacy 😏', true), [
+  'Deno is underrated',
+  'Node is legacy',
+]);
+
+// a line that was nothing but emoji leaves no empty line behind
+assert.deepEqual(toReplyLines('Real answer.\n🎉🎉', true), ['Real answer.']);
 
 console.log('toReplyLines: all checks passed');

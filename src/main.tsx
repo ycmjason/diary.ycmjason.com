@@ -1,3 +1,4 @@
+import { MotionConfig } from 'motion/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
@@ -17,6 +18,9 @@ createRoot(
     })(),
 ).render(
   <StrictMode>
-    <App />
+    {/* the stylesheet cannot reach motion's JS-driven animations; this can */}
+    <MotionConfig reducedMotion="user">
+      <App />
+    </MotionConfig>
   </StrictMode>,
 );

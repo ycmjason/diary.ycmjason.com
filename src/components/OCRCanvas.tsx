@@ -7,12 +7,14 @@ import { getRootCSSVariable } from '../utils/getCSSVariable';
 export const OCRCanvas = ({
   onDrawStart,
   onDrawEnd,
+  onReady,
   className,
   readonly = false,
   ...props
 }: {
   onDrawStart?: (e: { canvasController: HandwritingRecognizerCanvasController }) => void;
   onDrawEnd?: (e: { canvasController: HandwritingRecognizerCanvasController }) => void;
+  onReady?: (e: { canvasController: HandwritingRecognizerCanvasController }) => void;
   readonly?: boolean;
 } & HTMLAttributes<HTMLCanvasElement>) => {
   const canvasControllerRef = useRef<HandwritingRecognizerCanvasController | null>(null);
@@ -28,23 +30,31 @@ export const OCRCanvas = ({
     if (canvasController === null) return;
     onDrawEnd?.({ canvasController });
   });
+  const onReadyStable = useStableCallback(
+    (canvasController: HandwritingRecognizerCanvasController) => onReady?.({ canvasController }),
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const parent = canvas.parentElement;
-    if (!(parent instanceof HTMLElement)) return;
-    const { width, height } = parent.getBoundingClientRect();
-    canvas.width = width;
-    canvas.height = height;
 
-    canvasControllerRef.current = new HandwritingRecognizerCanvasController(canvas, {
-      strokeStyle: getRootCSSVariable('--color-amber-800'),
+    const canvasController = new HandwritingRecognizerCanvasController(canvas, {
+      strokeStyle: getRootCSSVariable('--color-ink-wet'),
+      bleedStyle: getRootCSSVariable('--color-ink-wet'),
       onDrawStart: onDrawStartStable,
       onDrawEnd: onDrawEndStable,
     });
+    canvasControllerRef.current = canvasController;
+    onReadyStable(canvasController);
 
-    return () => canvasControllerRef.current?.destroy();
+    // the page resizes with the viewport, and a resized backing store is a blank one
+    const observer = new ResizeObserver(() => canvasController.resize());
+    observer.observe(canvas);
+
+    return () => {
+      observer.disconnect();
+      canvasController.destroy();
+    };
   }, []);
 
   return (
