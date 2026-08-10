@@ -32,7 +32,8 @@ export const Endpaper = (): ReactNode => (
       </p>
     </div>
 
-    <div className="mt-auto flex gap-6 px-1 pt-9">
+    {/* -my-2 keeps the printed position while py-2 grows the target past 24px */}
+    <div className="mt-auto -mb-2 flex gap-6 px-1 pt-9">
       {LINKS.map(({ label, href }) => (
         <a
           key={href}
@@ -40,7 +41,7 @@ export const Endpaper = (): ReactNode => (
           target="_blank"
           rel="noopener noreferrer"
           // on-dark: ink is the default focus ring, and ink on the pastedown is 1.05:1
-          className="on-dark text-[0.72rem] text-pencil uppercase tracking-[0.2em] underline decoration-pencil/40 underline-offset-4 transition-colors [text-shadow:0_1px_2px_rgba(0,0,0,0.85)] hover:decoration-pencil"
+          className="on-dark py-2 text-[0.72rem] text-pencil uppercase tracking-[0.2em] underline decoration-pencil/40 underline-offset-4 transition-colors [text-shadow:0_1px_2px_rgba(0,0,0,0.85)] hover:decoration-pencil"
         >
           {label}
         </a>
@@ -66,14 +67,16 @@ export const PageHead = ({ className }: { className?: string }): ReactNode => (
     <p className="mt-2.5 text-pretty text-[0.8rem] text-ink-faded italic leading-snug">
       {DISCLAIMER}
     </p>
-    <div className="mt-2.5 flex items-baseline gap-4">
+    {/* the phone's smallest targets, and touch is the only input here: py-2 takes them
+        from roughly 12px to over 24px without moving the printed baseline */}
+    <div className="mt-0.5 -mb-2 flex items-baseline gap-6">
       {LINKS.map(({ label, href }) => (
         <a
           key={href}
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[0.62rem] text-ink-faded uppercase tracking-[0.16em] underline decoration-ink/25 underline-offset-4"
+          className="py-2 text-[0.62rem] text-ink-faded uppercase tracking-[0.16em] underline decoration-ink/25 underline-offset-4"
         >
           {label}
         </a>

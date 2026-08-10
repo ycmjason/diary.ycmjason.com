@@ -49,12 +49,16 @@ export const MultilineInput = ({
         value={value}
         onChange={e => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
+        // the placeholder is gone the moment you type, so it cannot be the only name
+        aria-label="Ask the diary something"
         placeholder="Ask the diary something…"
         rows={1}
         style={{ minHeight: '40px' }}
         {...textareaProps}
         className={clsx(
-          'w-full resize-none overflow-hidden bg-transparent caret-ink-wet outline-none placeholder:text-ink-faded/55',
+          // the placeholder is this control's only accessible name, so it carries the
+          // full faded ink rather than a 55% wash of it
+          'w-full resize-none overflow-hidden bg-transparent caret-ink-wet outline-none placeholder:text-ink-faded',
           textareaProps.className,
         )}
         enterKeyHint="send"

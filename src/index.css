@@ -87,7 +87,10 @@
 
   /* The object: worn black bookbinding leather, rubbed grey-brown at the corners. */
   --color-leather: #16130f;
-  --color-gilt: #8a6a2f;
+  /* the same leaf `.gilt` paints. The darker #8a6a2f read as 3.4:1 against the desk
+     under the 11px invitation, which is the one piece of gilt you have to be able to
+     read before anything else works. */
+  --color-gilt: #ab8340;
 
   /* Inside: pale cotton rag, not aged parchment. */
   --color-page: #efe7d5;

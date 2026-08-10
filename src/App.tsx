@@ -24,11 +24,10 @@ function App(): ReactNode {
         <div className="book-shadow" />
         <div className="spine" />
 
-        {/* nothing inside a shut book is reachable, by pointer or by tab */}
-        <div className="text-block" inert={!isOpen}>
-          <Page />
-        </div>
-
+        {/* the cover comes first so the reading order matches the spread: the title and
+            the disclaimer are the leftmost thing on screen, and used to be announced
+            last, after the page they introduce. Depth is set by transform, not by
+            source order, so the book looks the same either way. */}
         <div className="cover">
           <div className="cover-face cover-face--front">
             <CoverFront />
@@ -38,6 +37,11 @@ function App(): ReactNode {
               <Endpaper />
             </div>
           </div>
+        </div>
+
+        {/* nothing inside a shut book is reachable, by pointer or by tab */}
+        <div className="text-block" inert={!isOpen}>
+          <Page />
         </div>
       </div>
 

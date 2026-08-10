@@ -27,9 +27,17 @@ const UNREADABLE = {
   reason: 'Write a little larger, or take up the keys.',
 } as const;
 
-/** A damp bloom spreading under the surface, before the first word breaks through. */
+/**
+ * A damp bloom spreading under the surface, before the first word breaks through.
+ *
+ * It says so in words too: the bloom sits inside the reply's live region, and a nested
+ * role="status" on an empty element is a thing several screen readers decline to read.
+ */
 const Gathering = (): ReactNode => (
-  <div className="bloom" role="status" aria-label="The diary is answering" />
+  <>
+    <div className="bloom" aria-hidden="true" />
+    <span className="sr-only">The diary is answering</span>
+  </>
 );
 
 export const Page = (): ReactNode => {
@@ -114,12 +122,14 @@ export const Page = (): ReactNode => {
                 ) : (
                   isReplying && <Gathering />
                 )}
+                {/* inside the live region: the reason is the half of a failure that
+                    tells you what to do about it */}
+                {error && (
+                  <p className="mt-5 max-w-[44ch] text-pretty border-ink/15 border-t pt-4 text-left text-[0.88rem] text-ink-faded italic">
+                    {error.reason}
+                  </p>
+                )}
               </div>
-              {error && (
-                <p className="max-w-[44ch] text-pretty border-ink/15 border-t pt-4 text-left text-[0.88rem] text-ink-faded italic">
-                  {error.reason}
-                </p>
-              )}
             </button>
           </Faded>
         ) : (
@@ -146,8 +156,10 @@ export const Page = (): ReactNode => {
                     });
                   }}
                 />
+                {/* the only instruction the default mode has: it used to be
+                    aria-hidden, which left anyone on a screen reader with a silent,
+                    undrawable canvas and no hint that the keys exist */}
                 <div
-                  aria-hidden="true"
                   className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center transition-opacity duration-500"
                   style={{ opacity: hasInk ? 0 : 1 }}
                 >
@@ -156,6 +168,10 @@ export const Page = (): ReactNode => {
                   </p>
                   <p className="text-[0.72rem] text-ink-faded uppercase tracking-[0.2em]">
                     It reads a moment after you stop
+                  </p>
+                  <p className="sr-only">
+                    This page is written on with a pointer. To type instead, use the “Use the keys
+                    instead” control at the foot of the page.
                   </p>
                 </div>
               </div>

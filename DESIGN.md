@@ -6,7 +6,7 @@ colors:
   candle: "#c8963f"
   leather: "#16130f"
   turnin: "#241d16"
-  gilt: "#8a6a2f"
+  gilt: "#ab8340"
   page: "#efe7d5"
   pencil: "#c3b8a6"
   ink: "#131c2e"
@@ -156,7 +156,10 @@ colour in the system names a substance, and the substance decides where it may a
 
 ### Primary
 
-- **Rubbed Gilt** (`#8a6a2f`): Gold leaf pressed into the hide. The only bright value
+- **Rubbed Gilt** (`#ab8340`): Gold leaf pressed into the hide. One tone, whether it is
+  clipped from the gold texture or laid down flat — the older, darker `#8a6a2f` read at
+  3.4:1 against the desk under the 11px invitation, and that is the one line of gilt a
+  visitor has to read before anything else can happen. The only bright value
   in the world, and it appears exactly three times on the closed book — the hairline
   rule, the owner's name, and the "Open the diary" invitation. On the cover the leaf
   is drawn as a clipped gold texture (`background-clip: text`) rather than flat
