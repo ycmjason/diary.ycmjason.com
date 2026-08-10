@@ -20,12 +20,9 @@ export const pageDate = new Date().toLocaleDateString('en-GB', {
 /**
  * The inside of the front cover: a printed label pasted on in 1943, and at the foot of
  * the paste-down, two pencilled addresses.
- *
- * The links sit above the pastedown's marbling layer on their own stacking context —
- * decoration on a 3D-transformed cover face is otherwise happy to swallow the click.
  */
 export const Endpaper = (): ReactNode => (
-  <div className="relative z-10 flex h-full flex-col p-[8%]">
+  <div className="flex h-full flex-col p-[8%]">
     <div className="bookplate -rotate-[0.55deg] px-7 py-6 text-ink">
       <h1 className="font-medium text-[clamp(1.55rem,2.5vw,2rem)] leading-none">{TITLE}</h1>
       <p className="mt-2 text-[0.72rem] text-ink-faded uppercase tracking-[0.26em]">{SUBTITLE}</p>
@@ -42,7 +39,8 @@ export const Endpaper = (): ReactNode => (
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[0.72rem] text-pencil uppercase tracking-[0.2em] underline decoration-pencil/40 underline-offset-4 transition-colors [text-shadow:0_1px_2px_rgba(0,0,0,0.85)] hover:decoration-pencil"
+          // on-dark: ink is the default focus ring, and ink on the pastedown is 1.05:1
+          className="on-dark text-[0.72rem] text-pencil uppercase tracking-[0.2em] underline decoration-pencil/40 underline-offset-4 transition-colors [text-shadow:0_1px_2px_rgba(0,0,0,0.85)] hover:decoration-pencil"
         >
           {label}
         </a>

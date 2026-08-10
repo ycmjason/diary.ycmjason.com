@@ -332,8 +332,11 @@
     transition: transform 1000ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
+  /* translateZ first, then the rotation: the other order negates the 4px and drops the
+     open cover to z=-4, behind .book's own transparent-but-hit-testable plane, which
+     silently eats every click on the pastedown. */
   .book[data-open="true"] .cover {
-    transform: rotateY(-180deg) translateZ(4px);
+    transform: translateZ(4px) rotateY(-180deg);
   }
 
   .cover-face {
