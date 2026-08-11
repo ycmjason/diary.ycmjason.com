@@ -278,12 +278,7 @@
     transform-style: preserve-3d;
     /* How far the book is turned, 0 to 0.5, whichever way it went. max() of a value and
        its negation is the absolute value, which CSS will do and abs() is too new for. */
-    --tilt-mag: max(
-      var(--mx, 0),
-      calc(var(--mx, 0) * -1),
-      var(--my, 0),
-      calc(var(--my, 0) * -1)
-    );
+    --tilt-mag: max(var(--mx, 0), calc(var(--mx, 0) * -1), var(--my, 0), calc(var(--my, 0) * -1));
     /* Turning the book swings its near edge towards the eye, and perspective magnifies
        that edge by half again at full deflection — which is what was capping how large
        the diary could sit at rest. So it draws back as it turns, the way an object you
