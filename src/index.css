@@ -115,7 +115,7 @@
      on a desk two rooms away — and on a narrow, tall window it would now grow wider
      than the glass. The ceiling is the last word, and it is there because the type ramp
      has one: a leaf that outgrows its own handwriting stops looking like a book. */
-  --page-h: clamp(380px, min(74svh, 50vw), 1100px);
+  --page-h: clamp(380px, min(80svh, 54vw), 1400px);
   --page-w: calc(var(--page-h) / 1.42);
 }
 
@@ -276,12 +276,25 @@
      without hurrying the slow swing of the book opening underneath it. */
   .tilt {
     transform-style: preserve-3d;
-    transform: rotateY(calc(var(--mx, 0) * 90deg)) rotateX(calc(var(--my, 0) * -60deg));
+    /* How far the book is turned, 0 to 0.5, whichever way it went. max() of a value and
+       its negation is the absolute value, which CSS will do and abs() is too new for. */
+    --tilt-mag: max(
+      var(--mx, 0),
+      calc(var(--mx, 0) * -1),
+      var(--my, 0),
+      calc(var(--my, 0) * -1)
+    );
+    /* Turning the book swings its near edge towards the eye, and perspective magnifies
+       that edge by half again at full deflection — which is what was capping how large
+       the diary could sit at rest. So it draws back as it turns, the way an object you
+       tip away from yourself does, and the size it gives up there it keeps here. */
+    transform: rotateY(calc(var(--mx, 0) * 90deg)) rotateX(calc(var(--my, 0) * -60deg))
+      scale(calc(1 - var(--tilt-mag) * 0.3));
     transition: transform 260ms ease-out;
   }
 
   .tilt:has(.book[data-open="true"]) {
-    transform: rotateY(0deg) rotateX(0deg);
+    transform: rotateY(0deg) rotateX(0deg) scale(1);
   }
 
   .book {

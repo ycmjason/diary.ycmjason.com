@@ -277,12 +277,24 @@ Nothing on the page runs the full width of the paper; a book page has margins.
 ## Layout
 
 One derived unit governs the whole composition.
-`--page-h: clamp(380px, min(74svh, 50vw), 1100px)` is the height of a single leaf, and
+`--page-h: clamp(380px, min(80svh, 54vw), 1400px)` is the height of a single leaf, and
 `--page-w` is that height divided by 1.42 — a real diary proportion. Both axes bind,
 because the book is 1.41 leaves wide: height alone froze it at 903x700 from 1440px up,
 which is 35% of the width of a 2560 display, and on a narrow, tall window it would grow
 wider than the glass. The ceiling exists because a leaf that outgrows its own
-handwriting stops looking like a book. The book is two page-widths wide, its text block is one, and every
+handwriting stops looking like a book.
+
+Shut, the cover stands at 87–90% of the viewport height, which is the most the geometry
+allows: a cover is `1/1.42` leaf-heights wide, so on a 16:9 screen it can occupy about a
+third of the width and no more, whatever the height. The desk either side of a shut book
+is not wasted space, it is the proportion of the object.
+
+**The Book Draws Back As It Turns Rule.** Turning swings the near edge of the book
+towards the eye, and a 1300px perspective magnifies that edge by half again at full
+deflection — which is what capped how large the diary could sit at rest. `.tilt` scales
+by `1 - --tilt-mag * 0.3`, where `--tilt-mag` is `max(--mx, -1 * --mx, --my, -1 * --my)`,
+CSS's way of spelling an absolute value. The size it gives up at full turn it keeps at
+rest, and an object tipped away from you getting smaller is what an object does. The book is two page-widths wide, its text block is one, and every
 other measurement (the `13px` block thickness, the `11px` spine joint, the `15px`
 turn-in) is a fixed bookbinding constant rather than a scale step.
 
