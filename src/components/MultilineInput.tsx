@@ -53,12 +53,11 @@ export const MultilineInput = ({
         aria-label="Ask the diary something"
         placeholder="Ask the diary something…"
         rows={1}
-        style={{ minHeight: '40px' }}
         {...textareaProps}
         className={clsx(
           // the placeholder is this control's only accessible name, so it carries the
           // full faded ink rather than a 55% wash of it
-          'w-full resize-none overflow-hidden bg-transparent caret-ink-wet outline-none placeholder:text-ink-faded',
+          'min-h-10 w-full resize-none overflow-hidden bg-transparent caret-ink-wet outline-none placeholder:text-ink-faded',
           textareaProps.className,
         )}
         enterKeyHint="send"

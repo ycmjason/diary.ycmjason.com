@@ -2,6 +2,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Endpaper } from './components/Endpaper';
 import { Page } from './components/Page';
 import { closeDiary, dismissReply, openDiary, useAppStore } from './store/AppStore';
+import { clsx } from './utils/clsx';
 
 /** Blind-tooled panel, a rubbed gilt rule, and a name pressed into the hide. */
 const CoverFront = (): ReactNode => (
@@ -83,8 +84,10 @@ function App(): ReactNode {
         type="button"
         onClick={openDiary}
         inert={isOpen}
-        className="on-dark absolute inset-0 z-20 flex items-end justify-center pb-[max(1.25rem,calc(50svh-var(--page-h)/2-2.75rem))] transition-opacity duration-500"
-        style={{ opacity: isOpen ? 0 : 1 }}
+        className={clsx(
+          'on-dark absolute inset-0 z-20 flex items-end justify-center pb-[max(1.25rem,calc(50svh-var(--page-h)/2-2.75rem))] transition-opacity duration-500',
+          isOpen ? 'opacity-0' : 'opacity-100',
+        )}
       >
         <span className="animate-breathe whitespace-nowrap text-[0.7rem] text-gilt uppercase tracking-[0.42em]">
           Open the diary

@@ -9,6 +9,7 @@ import {
   submitPromptAndStream,
   useAppStore,
 } from '../store/AppStore';
+import { clsx } from '../utils/clsx';
 import { toReplyLines } from '../utils/toReplyLines';
 import { toReveal } from '../utils/toReveal';
 import { PageHead, pageDate } from './Endpaper';
@@ -172,8 +173,10 @@ export const Page = (): ReactNode => {
                     aria-hidden, which left anyone on a screen reader with a silent,
                     undrawable canvas and no hint that the keys exist */}
                 <div
-                  className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center transition-opacity duration-500"
-                  style={{ opacity: hasInk ? 0 : 1 }}
+                  className={clsx(
+                    'pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center transition-opacity duration-500',
+                    hasInk ? 'opacity-0' : 'opacity-100',
+                  )}
                 >
                   <p className="text-[length:var(--type-note)] text-ink-faded italic">
                     Write anywhere on this page
