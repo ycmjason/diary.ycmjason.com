@@ -59,7 +59,7 @@ export const PenToggle = (): ReactNode => {
     <button
       onClick={toggleInputMode}
       type="button"
-      className="group -m-2 flex items-center gap-2 p-2 text-ink-faded transition-colors hover:text-ink"
+      className="group -m-3 flex items-center gap-2 p-3 text-ink-faded transition-colors hover:text-ink"
     >
       <span className={`text-ink transition-transform duration-300 ${lift}`}>{icon}</span>
       {/* md, not sm: 48rem is the only breakpoint in the system. 0.72rem is the top of

@@ -386,8 +386,13 @@ pastedown inset `14px 13px 14px 16px`.
   `1.25rem` phone.
 - **Head:** Right-aligned date in faded small caps, then a hairline rule at 12% ink.
 - **Footer:** Pen-toggle left, hint right, `1rem` vertical padding. The hint is the
-  only instruction text in the interface and it changes with state: "Enter to let it
-  soak in" / "Click to read on" / "Click to clear the page" / nothing while replying.
+  only instruction text in the interface and it changes with state: "It reads a moment
+  after you stop" / "Enter to let it soak in" / "Click to continue" / "Click to close
+  the page" / "Click to ask again" / nothing while the ink is gathering. There is no
+  send button anywhere, so this line is the only thing that can teach either mode how
+  to submit; it is never empty while the visitor is being asked to do something. The
+  toggle stands down while the diary answers, and comes back for a failure, because the
+  reason line's advice is worthless while the control it names is off the page.
 - **Inert when shut:** The whole text block takes `inert` while the cover is closed, so
   nothing inside a shut book is reachable by pointer or by tab.
 
@@ -431,18 +436,38 @@ skeleton and progress indicator in the system.
   1.1px, sunk 7px, and eaten away by a randomised blotter mask via
   `destination-out`; the last 30% wipes whatever the blots missed so nothing lingers.
   Under `prefers-reduced-motion` the canvas clears instantly instead.
-- **Empty state:** Centred faded-italic "Write anywhere on this page." over a small-caps
-  "It reads a moment after you stop", fading out over 500ms the instant the first
-  stroke lands.
+- **Empty state:** Centred faded-italic "Write anywhere on this page", fading out over
+  500ms the instant the first stroke lands. The second line moved to the footer hint,
+  where every other instruction in the interface already lives.
+- **Minimum mark:** Submission is gated on `12px` of total nib travel. `hasInk` counts a
+  single point, so a tap — the likeliest first gesture on a big blank rectangle — used
+  to reach the recogniser and come back as "I could not make out your hand." Below the
+  gate the page clears silently and the empty state returns.
 
 ### Pen Toggle
 
 - **Style:** A drawn dip-pen nib (shoulders, breather hole, slit) or three typewriter
   keys, both `20px`, both filled `currentColor` with the ring knocked out in page cream
   — never a glyph from an icon font.
-- **States:** Label at faded ink, ink on hover; the mark rotates `-12deg` over 300ms on
-  group hover. Label text is the destination, not the current mode ("Use the keys
-  instead" / "Take up the pen").
+- **States:** Label at faded ink, ink on hover; the pen tips `-12deg` over 300ms on group
+  hover, while the keyboard lifts `2px` instead, because a tilting keyboard reads as
+  broken. Both the label and the mark are the destination, not the current mode ("Use
+  Keyboard" with a keyboard, "Use Pen" with the pen).
+- **Targets:** `-m-3 … p-3` around a `20px` mark, which is 44px without moving the
+  printed baseline.
+
+### Close The Diary
+
+- **Style:** The shut book seen from the desk — board, spine, and the rule under the
+  name — at `20px`, knocked out like the other marks. The knock-out is
+  `var(--knockout, var(--color-page))` so the same drawing works in ink on paper and in
+  pencil on the paste-down.
+- **Placement:** It belongs to the book, not to the page, so it sits with the object's
+  own matter: on the paste-down under the bookplate on a spread, and in the phone
+  page-head beside the links. Never at the foot of the page, where it shared an edge
+  with the mode toggle and vanished behind the soft keyboard.
+- **Escape:** Backs out one layer at a time — a showing reply first, then the book.
+  There is no transcript, so an answer on the page is the only copy of it.
 
 ### Prompt Field
 

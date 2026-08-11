@@ -3,7 +3,6 @@ import { type ReactNode, useState } from 'react';
 import {
   advanceReply,
   beginReading,
-  closeDiary,
   dismissReply,
   endReading,
   reportError,
@@ -40,35 +39,6 @@ const Gathering = (): ReactNode => (
     <div className="bloom" aria-hidden="true" />
     <span className="sr-only">The diary is answering</span>
   </>
-);
-
-/** The diary as it looks from the desk: a board, the spine, and the rule under the name. */
-const ShutBook = (): ReactNode => (
-  <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-    <rect x="4" y="2.5" width="16" height="19" rx="2" fill="currentColor" />
-    <rect x="7.4" y="2.5" width="1.5" height="19" fill="var(--color-page)" />
-    <rect x="11.4" y="15.4" width="6" height="1.5" rx="0.75" fill="var(--color-page)" />
-  </svg>
-);
-
-/**
- * The way back to the shut book on the desk. Phones get the board alone — three labels
- * across the foot of a 360px page is one too many — and the name is on the button.
- */
-const CloseDiary = (): ReactNode => (
-  <button
-    onClick={closeDiary}
-    type="button"
-    aria-label="Close the diary"
-    className="group -m-2 flex items-center gap-2 p-2 text-ink-faded transition-colors hover:text-ink"
-  >
-    <span className="text-ink transition-transform duration-300 group-hover:-translate-y-0.5">
-      <ShutBook />
-    </span>
-    <span className="hidden whitespace-nowrap text-[0.72rem] uppercase tracking-[0.13em] md:inline">
-      Close the diary
-    </span>
-  </button>
 );
 
 export const Page = (): ReactNode => {
@@ -117,11 +87,17 @@ export const Page = (): ReactNode => {
   };
 
   const footerHint = ((): string => {
-    if (!showingResponse) return inputMode === 'keyboard' ? 'Enter to let it soak in' : '';
-    // one word for every click: read on, close, it makes no odds which line you are on
+    // There is no send button anywhere in this interface, by design, which leaves this
+    // one line as the only thing that can teach either mode how to submit.
+    if (!showingResponse) {
+      return inputMode === 'keyboard'
+        ? 'Enter to let it soak in'
+        : 'It reads a moment after you stop';
+    }
     if (isReplying && !hasMoreLines) return '';
     if (error) return lastPrompt ? 'Click to ask again' : 'Click to clear the page';
-    return 'Click to continue';
+    // every click reads on, except the one that ends the page — and that one has to say so
+    return isArmed ? 'Click to close the page' : 'Click to continue';
   })();
 
   return (
@@ -135,7 +111,9 @@ export const Page = (): ReactNode => {
         <hr className="mt-2.5 border-ink/12" />
       </div>
 
-      <div className="relative min-h-0 grow">
+      {/* a floor, not min-h-0: the paper you write on is the last thing that should
+          give up its height when the head and the foot want more */}
+      <div className="relative min-h-[13rem] grow">
         {showingResponse ? (
           <Faded key="response" duration={TURN_FADE} className="h-full w-full">
             <button
@@ -222,12 +200,11 @@ export const Page = (): ReactNode => {
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 md:px-7">
-        {/* the toggle stands down while the diary answers: nothing to switch mid-reply,
-            and a long line wants the whole width of the foot. The way out stays put. */}
-        <div className="flex items-center gap-4 md:gap-5">
-          <CloseDiary />
-          {!showingResponse && <PenToggle />}
-        </div>
+        {/* The toggle stands down while the diary answers — nothing to switch mid-reply,
+            and a long line wants the whole width of the foot. It comes back for a
+            failure, because the reason line says "take up the keys" and that advice is
+            worthless while the control it names is off the page. */}
+        {!showingResponse || error ? <PenToggle /> : <span />}
         <p className="whitespace-nowrap text-[0.66rem] text-ink-faded uppercase tracking-[0.12em] md:text-[0.7rem] md:tracking-[0.18em]">
           {footerHint}
         </p>

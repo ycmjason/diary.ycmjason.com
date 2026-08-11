@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { clsx } from '../utils/clsx';
+import { CloseDiary } from './CloseDiary';
 
 const LINKS = [
   { label: 'Github', href: 'https://github.com/ycmjason/diary.ycmjason.com' },
@@ -32,8 +33,14 @@ export const Endpaper = (): ReactNode => (
       </p>
     </div>
 
+    {/* the way out belongs to the book, so it sits on the board with the other things
+        about the object — not at the foot of the page it would be closing */}
+    <div className="mt-auto px-1 pt-9">
+      <CloseDiary className="on-dark text-pencil [--knockout:var(--color-turnin)] [text-shadow:0_1px_2px_rgba(0,0,0,0.85)] hover:text-page" />
+    </div>
+
     {/* -my-2 keeps the printed position while py-2 grows the target past 24px */}
-    <div className="mt-auto -mb-2 flex gap-6 px-1 pt-9">
+    <div className="-mb-2 flex gap-6 px-1 pt-4">
       {LINKS.map(({ label, href }) => (
         <a
           key={href}
@@ -67,20 +74,23 @@ export const PageHead = ({ className }: { className?: string }): ReactNode => (
     <p className="mt-2.5 text-pretty text-[0.8rem] text-ink-faded italic leading-snug">
       {DISCLAIMER}
     </p>
-    {/* the phone's smallest targets, and touch is the only input here: py-2 takes them
-        from roughly 12px to over 24px without moving the printed baseline */}
-    <div className="mt-0.5 -mb-2 flex items-baseline gap-6">
+    {/* The phone's smallest targets, and touch is the only input here: py-3.5 takes them
+        from roughly 12px to 43px without moving the printed baseline. The way out sits
+        up here with the rest of the book's own matter — at the foot of the page it
+        shared an edge with the mode toggle, and the soft keyboard covers that row. */}
+    <div className="mt-0.5 -mb-3.5 flex items-center gap-6">
       {LINKS.map(({ label, href }) => (
         <a
           key={href}
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="py-2 text-[0.62rem] text-ink-faded uppercase tracking-[0.16em] underline decoration-ink/25 underline-offset-4"
+          className="py-3.5 text-[0.62rem] text-ink-faded uppercase tracking-[0.16em] underline decoration-ink/25 underline-offset-4"
         >
           {label}
         </a>
       ))}
+      <CloseDiary className="ml-auto text-ink hover:text-ink-wet" />
     </div>
   </div>
 );

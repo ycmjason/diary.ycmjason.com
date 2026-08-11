@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
 import { Endpaper } from './components/Endpaper';
 import { Page } from './components/Page';
-import { closeDiary, openDiary, useAppStore } from './store/AppStore';
+import { closeDiary, dismissReply, openDiary, useAppStore } from './store/AppStore';
 
 /** Blind-tooled panel, a rubbed gilt rule, and a name pressed into the hide. */
 const CoverFront = (): ReactNode => (
@@ -16,11 +16,18 @@ const CoverFront = (): ReactNode => (
 function App(): ReactNode {
   const isOpen = useAppStore(({ isOpen }) => isOpen);
 
-  // Escape shuts the book, wherever the focus happens to be — including inside the
-  // textarea, where the alternative is hunting for a button you cannot tab to quickly.
+  // Escape backs out one layer at a time, wherever the focus happens to be — including
+  // inside the textarea, where the alternative is hunting for a button you cannot tab to
+  // quickly. Two layers, because there is no transcript: an answer still on the page is
+  // the only copy of it, and one keystroke should not be able to take it and the book.
   useEffect(() => {
     if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => event.key === 'Escape' && closeDiary();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const { replyMessage, error } = useAppStore.getState();
+      if (replyMessage !== undefined || error !== undefined) return dismissReply();
+      closeDiary();
+    };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);

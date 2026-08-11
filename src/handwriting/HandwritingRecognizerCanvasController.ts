@@ -79,6 +79,26 @@ export class HandwritingRecognizerCanvasController {
     return this.#strokes.length > 0 || this.#currentStroke.length > 0;
   }
 
+  /**
+   * How far the nib has travelled across every stroke on the page, in CSS pixels.
+   *
+   * A tap is a stroke with nowhere to go, and it reads zero. `hasInk` cannot tell the
+   * two apart — it counts a single point as ink — which is how a stray click used to
+   * reach the recogniser and come back as "I could not make out your hand."
+   */
+  get inkTravel(): number {
+    const strokes = [...this.#strokes.map(({ points }) => points), this.#currentStroke];
+    return strokes.reduce(
+      (total, points) =>
+        total +
+        points.reduce((run, { x, y }, i) => {
+          const previous = points[i - 1];
+          return previous === undefined ? run : run + Math.hypot(x - previous.x, y - previous.y);
+        }, 0),
+      0,
+    );
+  }
+
   get #isDrawing(): boolean {
     return this.#_isDrawing;
   }

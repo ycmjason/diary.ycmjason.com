@@ -622,6 +622,12 @@
     inset: 0;
     display: flex;
     flex-direction: column;
+    /* At 200% zoom on a phone the head is printed in rem and does not shrink, while
+       --page-h does, and the writing body was being starved to zero height with no way
+       to reach it. The leaf itself may scroll — that is the one overflow the system
+       allows — rather than the interface losing content it cannot get back. */
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background:
       linear-gradient(
         to right,
