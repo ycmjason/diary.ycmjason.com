@@ -137,7 +137,7 @@ export const Page = (): ReactNode => {
                 {/* inside the live region: the reason is the half of a failure that
                     tells you what to do about it */}
                 {error && (
-                  <p className="mt-5 max-w-[44ch] text-pretty border-ink/15 border-t pt-4 text-left text-[0.88rem] text-ink-faded italic">
+                  <p className="mt-5 max-w-[44ch] text-pretty border-ink/15 border-t pt-4 text-left text-[length:var(--type-print)] text-ink-faded italic">
                     {error.reason}
                   </p>
                 )}
@@ -175,7 +175,7 @@ export const Page = (): ReactNode => {
                   className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-center transition-opacity duration-500"
                   style={{ opacity: hasInk ? 0 : 1 }}
                 >
-                  <p className="text-[1.05rem] text-ink-faded italic">
+                  <p className="text-[length:var(--type-note)] text-ink-faded italic">
                     Write anywhere on this page
                   </p>
                   <p className="sr-only">
@@ -190,7 +190,7 @@ export const Page = (): ReactNode => {
                   onSubmit={onSubmit}
                   textareaProps={{
                     className:
-                      'text-center font-yours text-[clamp(1.3rem,2.5vw,1.7rem)] text-ink-wet',
+                      'text-center font-yours text-[length:var(--type-yours)] text-ink-wet',
                   }}
                 />
               </div>
@@ -199,15 +199,20 @@ export const Page = (): ReactNode => {
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-4 md:px-7">
-        {/* The toggle stands down while the diary answers — nothing to switch mid-reply,
-            and a long line wants the whole width of the foot. It comes back for a
-            failure, because the reason line says "take up the keys" and that advice is
-            worthless while the control it names is off the page. */}
-        {!showingResponse || error ? <PenToggle /> : <span />}
-        <p className="whitespace-nowrap text-[0.66rem] text-ink-faded uppercase tracking-[0.12em] md:text-[0.7rem] md:tracking-[0.18em]">
+      <div className="flex shrink-0 flex-col items-start gap-1.5 px-5 py-4 md:px-7">
+        {/* min-h holds the line whether or not there is anything to say, so the foot does
+            not lift while the ink is gathering. The smallest step in the system, tracked
+            widest, because a running foot is pressed matter and not a sentence. */}
+        <p className="min-h-[0.9rem] whitespace-nowrap text-[0.62rem] text-ink-faded uppercase tracking-[0.16em]">
           {footerHint}
         </p>
+        {/* The toggle stands down while the diary answers — nothing to switch mid-reply.
+            It comes back for a failure, because the reason line says "take up the keys"
+            and that advice is worthless while the control it names is off the page. The
+            slot keeps its height either way, so the foot never moves under the answer. */}
+        <div className="flex min-h-11 items-center">
+          {(!showingResponse || error) && <PenToggle />}
+        </div>
       </div>
     </div>
   );

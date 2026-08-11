@@ -108,8 +108,14 @@
   --font-yours: "La Belle Aurore", cursive;
   --font-print: "EB Garamond", serif;
 
-  /* One page. Everything else is derived from it. */
-  --page-h: clamp(380px, 74svh, 660px);
+  /* One page. Everything else is derived from it.
+
+     Both axes have to bind, because the book is 1.41 leaves wide. Height alone left it
+     frozen at 903x700 from 1440px up — 35% of the width of a 2560 display, a paperback
+     on a desk two rooms away — and on a narrow, tall window it would now grow wider
+     than the glass. The ceiling is the last word, and it is there because the type ramp
+     has one: a leaf that outgrows its own handwriting stops looking like a book. */
+  --page-h: clamp(380px, min(74svh, 50vw), 1100px);
   --page-w: calc(var(--page-h) / 1.42);
 }
 
@@ -130,6 +136,22 @@
     --block: 13px;
     /* the groove between board and spine */
     --joint: 11px;
+
+    /* The three hands, cut from the leaf rather than from the window. The printing on a
+       bigger book is bigger printing, and the ramp was the one thing in the system still
+       sized from the viewport — so the spread could grow 60% while every word on it
+       stayed put. Ratios are taken at --page-w 465px, where the ramp was tuned, so a
+       1440 desktop renders exactly what it rendered before.
+
+       Anchored to width, not height: the measure and the gutters are horizontal, and the
+       phone leaf is a different proportion (1.8 against 1.42), so a height-anchored ramp
+       would push the 26ch line off the page. */
+    --type-display: clamp(1.4rem, calc(var(--page-w) * 0.0688), 3.4rem);
+    --type-diary: clamp(1.5rem, calc(var(--page-w) * 0.079), 4rem);
+    --type-yours: clamp(1.2rem, calc(var(--page-w) * 0.0585), 3rem);
+    /* printed prose: the invitation on the paper, and the disclaimer on the label */
+    --type-note: clamp(0.9rem, calc(var(--page-w) * 0.0361), 1.9rem);
+    --type-print: clamp(0.8rem, calc(var(--page-w) * 0.0317), 1.7rem);
     /* How thick the shut diary is. The front board stays at z=4px, where it has always
        rendered, and the body runs backwards from there to z=4px - --depth. Pushing the
        board forward instead makes Chrome paint its faces inset from their own box. */

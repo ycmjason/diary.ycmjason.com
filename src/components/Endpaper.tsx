@@ -25,10 +25,10 @@ export const pageDate = new Date().toLocaleDateString('en-GB', {
 export const Endpaper = (): ReactNode => (
   <div className="flex h-full flex-col p-[8%]">
     <div className="bookplate -rotate-[0.55deg] px-7 py-6 text-ink">
-      <h1 className="font-medium text-[clamp(1.55rem,2.5vw,2rem)] leading-none">{TITLE}</h1>
+      <h1 className="font-medium text-[length:var(--type-display)] leading-none">{TITLE}</h1>
       <p className="mt-2 text-[0.72rem] text-ink-faded uppercase tracking-[0.26em]">{SUBTITLE}</p>
       <hr className="my-4 border-ink/15" />
-      <p className="text-pretty text-[0.92rem] text-ink-faded italic leading-relaxed">
+      <p className="text-pretty text-[length:var(--type-print)] text-ink-faded italic leading-relaxed">
         {DISCLAIMER}
       </p>
     </div>

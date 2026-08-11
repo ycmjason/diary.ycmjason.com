@@ -15,25 +15,25 @@ colors:
 typography:
   display:
     fontFamily: "EB Garamond, serif"
-    fontSize: "clamp(1.55rem, 2.5vw, 2rem)"
+    fontSize: "clamp(1.4rem, calc(var(--page-w) * 0.0688), 3.4rem)"
     fontWeight: 500
     lineHeight: 1
     letterSpacing: "normal"
   diary-hand:
     fontFamily: "Petit Formal Script, cursive"
-    fontSize: "clamp(1.6rem, 2.9vw, 2.3rem)"
+    fontSize: "clamp(1.5rem, calc(var(--page-w) * 0.079), 4rem)"
     fontWeight: 400
     lineHeight: 1.42
     letterSpacing: "normal"
   your-hand:
     fontFamily: "La Belle Aurore, cursive"
-    fontSize: "clamp(1.3rem, 2.5vw, 1.7rem)"
+    fontSize: "clamp(1.2rem, calc(var(--page-w) * 0.0585), 3rem)"
     fontWeight: 400
     lineHeight: 1.4
     letterSpacing: "normal"
   body:
     fontFamily: "EB Garamond, serif"
-    fontSize: "0.92rem"
+    fontSize: "clamp(0.8rem, calc(var(--page-w) * 0.0317), 1.7rem)"
     fontWeight: 400
     lineHeight: 1.625
     letterSpacing: "normal"
@@ -226,16 +226,18 @@ nowhere else.
 
 ### Hierarchy
 
-- **Display** (EB Garamond 500, `clamp(1.55rem, 2.5vw, 2rem)`, line-height 1): The
+- **Display** (EB Garamond 500, `--type-display`, line-height 1): The
   diary's name on the bookplate. Once per surface. Drops to a fixed `1.4rem` in the
   phone page-head.
-- **Diary Hand** (Petit Formal Script 400, `clamp(1.6rem, 2.9vw, 2.3rem)`, line-height
-  1.42, max-width 26ch): The reply, and only the reply. The measure is deliberately
-  short — a diary line, not a paragraph.
-- **Your Hand** (La Belle Aurore 400, `clamp(1.3rem, 2.5vw, 1.7rem)`, centred): The
+- **Diary Hand** (Petit Formal Script 400, `--type-diary`, line-height 1.42, max-width
+  26ch): The reply, and only the reply. The measure is deliberately short — a diary
+  line, not a paragraph. In practice the leaf is narrower than 26ch at every size, so
+  the gutter is what breaks the line and the 26ch cap is the belt to its braces.
+- **Your Hand** (La Belle Aurore 400, `--type-yours`, centred): The
   keyboard prompt as you type it, and nothing else. The diary keeps no visible record
   of what has been asked.
-- **Body** (EB Garamond 400 italic, `0.8`–`1.05rem`, relaxed leading, max-width 44ch):
+- **Body** (EB Garamond 400 italic, `--type-note` and `--type-print`, relaxed leading,
+  max-width 44ch):
   Printed prose — the disclaimer, the error's reason line, the "Write anywhere on this
   page" invitation. Always italic, always faded ink.
 - **Label** (EB Garamond 400, `0.62`–`0.72rem`, uppercase, tracking `0.12em`–`0.26em`):
@@ -246,6 +248,19 @@ nowhere else.
   is what makes them read as pressed rather than typed.
 
 ### Named Rules
+
+**The Type Is Cut From The Leaf Rule.** The three hands and the printed prose are sized
+from `--page-w`, never from the viewport: `--type-display`, `--type-diary`,
+`--type-yours`, `--type-note`, `--type-print`. The printing on a bigger book is bigger
+printing, and a spread that grows 60% while every word on it stays put reads as a big
+book with small print. Width, not height — the measure and the gutters are horizontal,
+and the phone leaf is a different proportion (1.8 against 1.42), so a height-anchored
+ramp pushes the line off the page. Ratios are taken at `--page-w: 465px`, where the ramp
+was tuned, so a 1440 desktop renders what it always rendered.
+
+The stationer's small caps are the exception and do not scale. A printed date, a running
+foot and a pencilled address are pressed matter with a legibility floor; they are small
+on purpose, and the Label step keeps its documented `0.62`–`0.72rem`.
 
 **The Three Hands Rule.** Printed matter is EB Garamond, the diary answers in Petit
 Formal Script, you write in La Belle Aurore. A hand never borrows another's role. If
@@ -261,9 +276,13 @@ Nothing on the page runs the full width of the paper; a book page has margins.
 
 ## Layout
 
-One derived unit governs the whole composition. `--page-h: clamp(380px, 74svh, 660px)`
-is the height of a single leaf, and `--page-w` is that height divided by 1.42 — a real
-diary proportion. The book is two page-widths wide, its text block is one, and every
+One derived unit governs the whole composition.
+`--page-h: clamp(380px, min(74svh, 50vw), 1100px)` is the height of a single leaf, and
+`--page-w` is that height divided by 1.42 — a real diary proportion. Both axes bind,
+because the book is 1.41 leaves wide: height alone froze it at 903x700 from 1440px up,
+which is 35% of the width of a 2560 display, and on a narrow, tall window it would grow
+wider than the glass. The ceiling exists because a leaf that outgrows its own
+handwriting stops looking like a book. The book is two page-widths wide, its text block is one, and every
 other measurement (the `13px` block thickness, the `11px` spine joint, the `15px`
 turn-in) is a fixed bookbinding constant rather than a scale step.
 
@@ -385,12 +404,16 @@ pastedown inset `14px 13px 14px 16px`.
 - **Structure:** Flex column — head, growing body, footer. Gutter `1.75rem` desktop /
   `1.25rem` phone.
 - **Head:** Right-aligned date in faded small caps, then a hairline rule at 12% ink.
-- **Footer:** Pen-toggle left, hint right, `1rem` vertical padding. The hint is the
+- **Footer:** A left-aligned column — the hint on its own line, the pen-toggle under
+  it in a slot that keeps its 44px whether the toggle is there or not, so the foot
+  never lifts while the ink is gathering. `1rem` vertical padding. The hint is the
   only instruction text in the interface and it changes with state: "It reads a moment
   after you stop" / "Enter to let it soak in" / "Click to continue" / "Click to close
   the page" / "Click to ask again" / nothing while the ink is gathering. There is no
   send button anywhere, so this line is the only thing that can teach either mode how
-  to submit; it is never empty while the visitor is being asked to do something. The
+  to submit; it is never empty while the visitor is being asked to do something. It is
+  set at the bottom of the Label step, `0.62rem` tracked `0.16em` — the smallest and
+  widest-tracked type in the system, because a running foot is pressed matter. The
   toggle stands down while the diary answers, and comes back for a failure, because the
   reason line's advice is worthless while the control it names is off the page.
 - **Inert when shut:** The whole text block takes `inert` while the cover is closed, so
