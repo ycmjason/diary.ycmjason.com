@@ -3,18 +3,16 @@ export type Reveal = {
   displayIndex: number;
   /** there is more of the answer behind this line */
   hasMoreLines: boolean;
-  /** the answer has been read to the end, and one more click closes the page */
-  isArmed: boolean;
 };
 
 /**
  * Where the reveal has got to, given how many lines the reply currently has.
  *
- * The cursor is allowed to sit one step past the last line. That step is the armed
- * state: the answer is still on the page, and the next click is the one that clears it.
- * Closing costs two clicks because there is no transcript to recover an answer from.
+ * The last line closes on the click that lands on it. There used to be an armed step one
+ * past the end, so that closing cost two clicks and an unread answer was never one stray
+ * click from gone — but it charged every reader an extra click on every answer to buy it.
  *
- * It can also end up past the end without being armed for it: while the reply streams,
+ * The cursor can still end up past the end: while the reply streams,
  * lines are the raw newline split, and the finished split can be shorter. So the drawn
  * line is clamped rather than allowed to come back undefined and blank the page.
  */
@@ -24,6 +22,5 @@ export const toReveal = (lineCount: number, lineIndex: number): Reveal => {
   return {
     displayIndex: Math.min(lineIndex, Math.max(lastIndex, 0)),
     hasMoreLines: lineIndex < lastIndex,
-    isArmed: lineCount > 0 && lineIndex > lastIndex,
   };
 };

@@ -38,7 +38,7 @@ export const CloseDiary = ({ className }: { className?: string }): ReactNode => 
     <span className="transition-transform duration-300 group-hover:-translate-y-0.5">
       <ShutBook />
     </span>
-    <span className="hidden whitespace-nowrap text-[0.72rem] uppercase tracking-[0.13em] md:inline">
+    <span className="hidden whitespace-nowrap text-[length:var(--type-label)] uppercase tracking-[0.13em] md:inline">
       Close the diary
     </span>
   </button>

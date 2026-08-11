@@ -132,10 +132,16 @@
     --marble-texture: url("./assets/endpaper.webp");
     --gold-texture: url("./assets/gold.webp");
     --foreedge-texture: url("./assets/foreedge.webp");
-    /* how thick the text block is, and therefore how far the covers stand apart */
-    --block: 13px;
+    /* The bookbinding constants. They were fixed pixels, drawn against a leaf that
+       could not exceed 660px — so when the diary grew to 1400 it got twice as tall and
+       stayed exactly as thick, which is a pad of paper rather than a book. Every one is
+       a fraction of the leaf now, taken at 660 where they were drawn, so the size they
+       were tuned at renders what it always rendered.
+
+       how thick the text block is, and therefore how far the covers stand apart */
+    --block: calc(var(--page-h) * 0.0197);
     /* the groove between board and spine */
-    --joint: 11px;
+    --joint: calc(var(--page-h) * 0.0167);
 
     /* The three hands, cut from the leaf rather than from the window. The printing on a
        bigger book is bigger printing, and the ramp was the one thing in the system still
@@ -149,17 +155,25 @@
     --type-display: clamp(1.4rem, calc(var(--page-w) * 0.0688), 3.4rem);
     --type-diary: clamp(1.5rem, calc(var(--page-w) * 0.079), 4rem);
     --type-yours: clamp(1.2rem, calc(var(--page-w) * 0.0585), 3rem);
+    /* The stationer's small caps. They were left fixed when the hands were cut from the
+       leaf, on the argument that pressed matter is small on purpose — which held while
+       the leaf was 465px and stopped holding at 750. The floor is the size they were, so
+       nothing ever shrinks; above it they travel with the page like everything else. */
+    --type-label: clamp(0.62rem, calc(var(--page-w) * 0.0227), 1.4rem);
+    --type-gilt: clamp(0.7rem, calc(var(--page-w) * 0.0247), 1.5rem);
     /* printed prose: the invitation on the paper, and the disclaimer on the label */
     --type-note: clamp(0.9rem, calc(var(--page-w) * 0.0361), 1.9rem);
     --type-print: clamp(0.8rem, calc(var(--page-w) * 0.0317), 1.7rem);
     /* How thick the shut diary is. The front board stays at z=4px, where it has always
        rendered, and the body runs backwards from there to z=4px - --depth. Pushing the
        board forward instead makes Chrome paint its faces inset from their own box. */
-    --depth: 32px;
+    --depth: calc(var(--page-h) * 0.075);
     /* The square: how far the boards overhang the text block at head, tail and fore-edge.
        A block cut flush with its boards is a paperback. This is why the open page reads
        slightly smaller than the board behind it, and shut it has to read the same way. */
-    --square: 8px;
+    --square: calc(var(--page-h) * 0.0121);
+    /* how far the front board stands off the page plane; the box is built back from it */
+    --board-z: calc(var(--page-h) * 0.0061);
     /* The board footprint: the joint, the page, and the square standing proud of it.
        Cover, back and all four sides are cut to this one rectangle. */
     --board-w: calc(var(--joint) + var(--page-w) + var(--square));
@@ -312,11 +326,11 @@
     position: absolute;
     left: -3%;
     right: -3%;
-    bottom: -34px;
-    height: 84px;
+    bottom: calc(var(--page-h) * -0.0515);
+    height: calc(var(--page-h) * 0.127);
     border-radius: 50%;
     background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.85), transparent 72%);
-    filter: blur(17px);
+    filter: blur(calc(var(--page-h) * 0.0258));
     /* the shadow slides the other way as the book leans: the candle does not move */
     transform: translateZ(-40px) translateX(calc(var(--mx, 0) * -34px));
     transition: transform 260ms ease-out;
@@ -397,7 +411,7 @@
     top: calc(var(--square) * -1);
     width: var(--board-w);
     height: calc(100% + var(--square) * 2);
-    transform: translateZ(calc(4px - var(--depth)));
+    transform: translateZ(calc(var(--board-z) - var(--depth)));
     background:
       linear-gradient(rgba(6, 5, 4, 0.62), rgba(6, 5, 4, 0.62)), var(--leather-texture),
       var(--color-leather);
@@ -413,7 +427,7 @@
   .edge {
     position: absolute;
     pointer-events: none;
-    --sink: translateZ(calc(4px - var(--depth)));
+    --sink: translateZ(calc(var(--board-z) - var(--depth)));
     background:
 /* clamped dark where the two boards close on it, open in the middle */
       linear-gradient(
@@ -529,7 +543,7 @@
        one function at a time, so the browser decomposes both to matrices and slerps
        between them, and the way round a 180° flip goes is then anyone's guess. It was
        picking the one that swings the cover away from you, opening the book from behind. */
-    transform: translateZ(4px) rotateY(0deg);
+    transform: translateZ(var(--board-z)) rotateY(0deg);
     transition: transform 1000ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
@@ -538,7 +552,7 @@
      silently eats every click on the pastedown. Negative, so the free edge lifts towards
      you and lays over to the left, the way a hand opens a book. */
   .book[data-open="true"] .cover {
-    transform: translateZ(4px) rotateY(-180deg);
+    transform: translateZ(var(--board-z)) rotateY(-180deg);
   }
 
   .cover-face {
@@ -572,7 +586,7 @@
   .cover-face--front::after {
     content: "";
     position: absolute;
-    inset: 15px;
+    inset: calc(var(--page-h) * 0.0227);
     border: 1px solid rgba(0, 0, 0, 0.6);
     border-radius: 2px;
     box-shadow:
@@ -620,7 +634,8 @@
   /* The pastedown: marbled paper, glued down inside the turn-ins. */
   .pastedown {
     position: absolute;
-    inset: 14px 13px 14px 16px;
+    inset: calc(var(--page-h) * 0.0212) calc(var(--page-h) * 0.0197) calc(var(--page-h) * 0.0212)
+      calc(var(--page-h) * 0.0242);
     /* the marbling is decoration, not the loudest thing on the spread */
     box-shadow:
       0 0 0 1px rgba(0, 0, 0, 0.6),

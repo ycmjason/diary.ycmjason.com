@@ -50,7 +50,7 @@ export const Page = (): ReactNode => {
   const showingResponse = hasResponse || isReplying;
 
   const lines = replyMessage === undefined ? [] : toReplyLines(replyMessage, !isReplying);
-  const { displayIndex, hasMoreLines, isArmed } = toReveal(lines.length, lineIndex);
+  const { displayIndex, hasMoreLines } = toReveal(lines.length, lineIndex);
   const spokenLine = lines[displayIndex] ?? error?.line;
 
   const onSubmit = async (prompt: string) => {
@@ -82,8 +82,8 @@ export const Page = (): ReactNode => {
       else dismissReply();
       return;
     }
-    // reading to the end arms the close; clearing the page is never one stray click away
-    if (!isArmed) return advanceReply();
+    // the last line closes on the click that lands on it. The arm step that used to sit
+    // here bought one stray click of safety and charged every reader an extra click for it
     dismissReply();
   };
 
@@ -97,8 +97,7 @@ export const Page = (): ReactNode => {
     }
     if (isReplying && !hasMoreLines) return '';
     if (error) return lastPrompt ? 'Click to ask again' : 'Click to clear the page';
-    // every click reads on, except the one that ends the page — and that one has to say so
-    return isArmed ? 'Click to close the page' : 'Click to continue';
+    return hasMoreLines ? 'Click to continue' : 'Click to close the page';
   })();
 
   return (
@@ -106,7 +105,7 @@ export const Page = (): ReactNode => {
       <PageHead className="shrink-0 md:hidden" />
 
       <div className="hidden shrink-0 px-7 pt-7 md:block">
-        <p className="text-right text-[0.66rem] text-ink-faded uppercase tracking-[0.26em]">
+        <p className="text-right text-[length:var(--type-label)] text-ink-faded uppercase tracking-[0.26em]">
           {pageDate}
         </p>
         <hr className="mt-2.5 border-ink/12" />
@@ -206,7 +205,7 @@ export const Page = (): ReactNode => {
         {/* min-h holds the line whether or not there is anything to say, so the foot does
             not lift while the ink is gathering. The smallest step in the system, tracked
             widest, because a running foot is pressed matter and not a sentence. */}
-        <p className="min-h-[0.9rem] whitespace-nowrap text-[0.62rem] text-ink-faded uppercase tracking-[0.16em]">
+        <p className="min-h-[0.9rem] whitespace-nowrap text-[length:var(--type-label)] text-ink-faded uppercase tracking-[0.16em]">
           {footerHint}
         </p>
         {/* The toggle stands down while the diary answers — nothing to switch mid-reply.

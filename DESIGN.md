@@ -258,9 +258,10 @@ and the phone leaf is a different proportion (1.8 against 1.42), so a height-anc
 ramp pushes the line off the page. Ratios are taken at `--page-w: 465px`, where the ramp
 was tuned, so a 1440 desktop renders what it always rendered.
 
-The stationer's small caps are the exception and do not scale. A printed date, a running
-foot and a pencilled address are pressed matter with a legibility floor; they are small
-on purpose, and the Label step keeps its documented `0.62`–`0.72rem`.
+The stationer's small caps travel with it too, through `--type-label` and `--type-gilt`.
+They were held fixed at first, on the argument that pressed matter is small on purpose —
+which held while the leaf was 465px and stopped holding at 750, where a running foot
+became a hairline. The clamp floor is the size they were, so nothing ever shrinks.
 
 **The Three Hands Rule.** Printed matter is EB Garamond, the diary answers in Petit
 Formal Script, you write in La Belle Aurore. A hand never borrows another's role. If
@@ -294,9 +295,16 @@ towards the eye, and a 1300px perspective magnifies that edge by half again at f
 deflection — which is what capped how large the diary could sit at rest. `.tilt` scales
 by `1 - --tilt-mag * 0.3`, where `--tilt-mag` is `max(--mx, -1 * --mx, --my, -1 * --my)`,
 CSS's way of spelling an absolute value. The size it gives up at full turn it keeps at
-rest, and an object tipped away from you getting smaller is what an object does. The book is two page-widths wide, its text block is one, and every
-other measurement (the `13px` block thickness, the `11px` spine joint, the `15px`
-turn-in) is a fixed bookbinding constant rather than a scale step.
+rest, and an object tipped away from you getting smaller is what an object does.
+
+The book is two page-widths wide, its text block is one, and every other measurement is
+a fraction of that leaf rather than a scale step: the block thickness, the spine joint,
+the board square, the shut book's `--depth`, the turn-in and the blind-tooled inset.
+They were fixed pixels while the leaf could not exceed 660px; once it could reach 1400,
+the diary grew twice as tall and stayed exactly as thick, which is a pad of paper rather
+than a book. Ratios are taken at `--page-h: 660px`, where they were drawn — except
+`--depth`, which went from `0.0485` to `0.075` of the leaf, because a real 1943 diary is
+thicker than the old constant ever was.
 
 The stage is `position: fixed; inset: 0` with `place-items: center` and the body has
 `overflow: hidden` and `overscroll-behavior: none`. The interface is exactly one
@@ -318,7 +326,7 @@ pastedown is hidden there, the bookplate's content is reprinted as a compact pag
 
 **The Everything From One Page Rule.** New surfaces size themselves from `--page-h` and
 `--page-w`, never from viewport units directly. If a measurement does not derive from
-the leaf, it is a bookbinding constant in pixels, and there are only three of those.
+the leaf, it does not belong to the book. There are no fixed pixel constants left.
 
 ## Elevation & Depth
 
@@ -413,6 +421,10 @@ pastedown inset `14px 13px 14px 16px`.
 
 - **Material:** Paper photograph at 420px over `#efe7d5`, multiplied, with a warm
   candle wash screened over it and a gutter gradient darkening the bound edge.
+- **Reveal:** One line per click, and the click that lands on the last line closes the
+  page. There was an armed step one past the end, so closing cost two clicks and an
+  unread answer was never one stray click from gone; it charged every reader an extra
+  click on every answer to buy that, and it is gone.
 - **Structure:** Flex column — head, growing body, footer. Gutter `1.75rem` desktop /
   `1.25rem` phone.
 - **Head:** Right-aligned date in faded small caps, then a hairline rule at 12% ink.
@@ -420,8 +432,9 @@ pastedown inset `14px 13px 14px 16px`.
   it in a slot that keeps its 44px whether the toggle is there or not, so the foot
   never lifts while the ink is gathering. `1rem` vertical padding. The hint is the
   only instruction text in the interface and it changes with state: "It reads a moment
-  after you stop" / "Enter to let it soak in" / "Click to continue" / "Click to close
-  the page" / "Click to ask again" / nothing while the ink is gathering. There is no
+  after you stop" / "Enter to let it soak in" / "Click to continue" while there is more
+  of the answer / "Click to close the page" on the last line / "Click to ask again" /
+  nothing while the ink is gathering. There is no
   send button anywhere, so this line is the only thing that can teach either mode how
   to submit; it is never empty while the visitor is being asked to do something. It is
   set at the bottom of the Label step, `0.62rem` tracked `0.16em` — the smallest and
@@ -522,8 +535,9 @@ ink on top.
 
 ### Do:
 
-- **Do** derive new sizes from `--page-h` / `--page-w`, or from one of the three
-  bookbinding constants (`--block: 13px`, `--joint: 11px`, `15px` turn-in).
+- **Do** derive new sizes from `--page-h` / `--page-w`, or from one of the bookbinding
+  constants, which are themselves fractions of the leaf (`--depth`, `--block`, `--joint`,
+  `--square`, `--board-z`).
 - **Do** keep ink on paper and pencil on the pastedown; the material decides the text
   colour before legibility does, and the two agree.
 - **Do** light every new surface from the upper left, between 30–45% × 19–36%.

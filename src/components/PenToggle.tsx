@@ -64,7 +64,7 @@ export const PenToggle = (): ReactNode => {
       <span className={`text-ink transition-transform duration-300 ${lift}`}>{icon}</span>
       {/* md, not sm: 48rem is the only breakpoint in the system. 0.72rem is the top of
           the Label step, where 0.78rem was over it. */}
-      <span className="whitespace-nowrap text-[0.66rem] uppercase tracking-[0.1em] md:text-[0.72rem] md:tracking-[0.13em]">
+      <span className="whitespace-nowrap text-[length:var(--type-label)] uppercase tracking-[0.1em] md:tracking-[0.13em]">
         {label}
       </span>
     </button>

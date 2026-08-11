@@ -26,7 +26,9 @@ export const Endpaper = (): ReactNode => (
   <div className="flex h-full flex-col p-[8%]">
     <div className="bookplate -rotate-[0.55deg] px-7 py-6 text-ink">
       <h1 className="font-medium text-[length:var(--type-display)] leading-none">{TITLE}</h1>
-      <p className="mt-2 text-[0.72rem] text-ink-faded uppercase tracking-[0.26em]">{SUBTITLE}</p>
+      <p className="mt-2 text-[length:var(--type-label)] text-ink-faded uppercase tracking-[0.26em]">
+        {SUBTITLE}
+      </p>
       <hr className="my-4 border-ink/15" />
       <p className="text-pretty text-[length:var(--type-print)] text-ink-faded italic leading-relaxed">
         {DISCLAIMER}
@@ -48,7 +50,7 @@ export const Endpaper = (): ReactNode => (
           target="_blank"
           rel="noopener noreferrer"
           // on-dark: ink is the default focus ring, and ink on the pastedown is 1.05:1
-          className="on-dark py-2 text-[0.72rem] text-pencil uppercase tracking-[0.2em] underline decoration-pencil/40 underline-offset-4 transition-colors [text-shadow:0_1px_2px_rgba(0,0,0,0.85)] hover:decoration-pencil"
+          className="on-dark py-2 text-[length:var(--type-label)] text-pencil uppercase tracking-[0.2em] underline decoration-pencil/40 underline-offset-4 transition-colors [text-shadow:0_1px_2px_rgba(0,0,0,0.85)] hover:decoration-pencil"
         >
           {label}
         </a>

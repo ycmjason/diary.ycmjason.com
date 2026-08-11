@@ -8,7 +8,7 @@ import { clsx } from './utils/clsx';
 const CoverFront = (): ReactNode => (
   <div className="flex h-full flex-col items-center justify-end pb-[15%]">
     <span className="gilt-rule mb-5 block h-px w-14" />
-    <span className="gilt whitespace-nowrap text-[0.82rem] uppercase tracking-[0.44em]">
+    <span className="gilt whitespace-nowrap text-[length:var(--type-gilt)] uppercase tracking-[0.44em]">
       Y. C. M. Jason
     </span>
   </div>
@@ -89,7 +89,7 @@ function App(): ReactNode {
           isOpen ? 'opacity-0' : 'opacity-100',
         )}
       >
-        <span className="animate-breathe whitespace-nowrap text-[0.7rem] text-gilt uppercase tracking-[0.42em]">
+        <span className="animate-breathe whitespace-nowrap text-[length:var(--type-gilt)] text-gilt uppercase tracking-[0.42em]">
           Open the diary
         </span>
       </button>
