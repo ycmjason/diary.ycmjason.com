@@ -133,6 +133,16 @@ export class HandwritingRecognizerCanvasController {
   /**
    * Sizes the backing store to the element's real pixels. Anything already drawn is
    * lost, which is why this only runs when the element's box actually changed.
+   *
+   * The layout box, not `getBoundingClientRect()`. This canvas lives inside a book that
+   * is rotated in three dimensions, and a client rect is the *projection* of that — so
+   * measuring it while the diary was still shut and turned towards the cursor sized the
+   * store to 601px for a 564px page. The browser then stretched one across the other and
+   * every stroke landed 6% high. Nothing corrected it either, because opening the book
+   * changes no layout box, so the ResizeObserver had nothing to report; it took a whole
+   * turn, and the remount that comes with it, before the page drew where you pointed.
+   * `clientWidth` and `clientHeight` are the untransformed box, which is what a backing
+   * store is measured in.
    */
   resize(): void {
     // resizing reallocates the backing store, which would leave the absorption
@@ -141,7 +151,7 @@ export class HandwritingRecognizerCanvasController {
       this.#resizePending = true;
       return;
     }
-    const { width, height } = this.canvas.getBoundingClientRect();
+    const { clientWidth: width, clientHeight: height } = this.canvas;
     if (width === 0 || height === 0) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (width === this.#width && height === this.#height && dpr === this.#dpr) return;
