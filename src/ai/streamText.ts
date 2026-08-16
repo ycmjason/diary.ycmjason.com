@@ -1,11 +1,9 @@
 import { chat, type ModelMessage, toolDefinition } from '@tanstack/ai';
 import { createOpenRouterText } from '@tanstack/ai-openrouter';
+import { type OpenRouterModel, pickModels } from '../utils/pickModels';
 import SYSTEM_PROMPT from './SYSTEM_PROMPT?raw';
 
 const CV_URL = 'https://ycmjason.com/cv.md';
-
-// OpenRouter's live catalogue is wider than the adapter's literal model union.
-type OpenRouterModel = Parameters<typeof createOpenRouterText>[0];
 
 type OpenRouterModelDescriptor = {
   id: string;
@@ -18,42 +16,40 @@ type OpenRouterModelDescriptor = {
 const MODELS_URL =
   'https://openrouter.ai/api/v1/models?max_price=0&supported_parameters=tools&min_intelligence_index=0&sort=intelligence-high-to-low';
 
-// OpenRouter's own router over the whole free pool. Last resort when the models we
-// picked are all rate-limited upstream, which free models regularly are.
-const FREE_ROUTER = 'openrouter/free' as OpenRouterModel;
-
-// OpenRouter rejects a fallback list longer than 3.
-const MAX_MODELS = 3;
+// Far wider than the three OpenRouter will accept as a fallback list: pickModels draws
+// from it so that a saturated leader is not every visitor's only shot.
+const POOL_SIZE = 10;
 
 // Never called. Declaring any tool makes OpenRouter skip models that can't do tool
-// calling — which is what keeps FREE_ROUTER off the content classifiers that would
+// calling — which is what keeps the free router off the content classifiers that would
 // otherwise answer "User Safety: safe" instead of talking like Jason.
 const NOOP_TOOL = toolDefinition({
   name: 'noop',
   description: 'Never call this tool.',
 }).client();
 
-const getModelIds = async (): Promise<[OpenRouterModel, ...OpenRouterModel[]]> => {
+const getPool = async (): Promise<OpenRouterModel[]> => {
   const res = await fetch(MODELS_URL);
   const { data: models }: { data: OpenRouterModelDescriptor[] } = await res.json();
 
-  const [best, ...rest] = models
-    // these reject `reasoning: { effort: 'none' }` outright, with a 404
-    .filter(({ reasoning }) => !reasoning?.mandatory)
-    .slice(0, MAX_MODELS)
-    .map(({ id }) => id as OpenRouterModel);
-
-  return best ? [best, ...rest] : [FREE_ROUTER];
+  return (
+    models
+      // these reject `reasoning: { effort: 'none' }` outright, with a 404
+      .filter(({ reasoning }) => !reasoning?.mandatory)
+      .slice(0, POOL_SIZE)
+      .map(({ id }) => id as OpenRouterModel)
+  );
 };
 
 // ponytail: neither a missing CV nor a failed model lookup should break the diary
 const cvPromise = fetch(CV_URL)
   .then(res => (res.ok ? res.text() : ''))
   .catch(() => '');
-const modelIdsPromise = getModelIds().catch((): [OpenRouterModel] => [FREE_ROUTER]);
+const poolPromise = getPool().catch((): OpenRouterModel[] => []);
 
 export const streamText = async (messages: ModelMessage[]) => {
-  const [cv, models] = await Promise.all([cvPromise, modelIdsPromise]);
+  const [cv, pool] = await Promise.all([cvPromise, poolPromise]);
+  const models = pickModels(pool);
   const [modelId] = models;
 
   return chat({
