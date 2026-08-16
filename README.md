@@ -1,70 +1,68 @@
-# YCMJason's Diary 📖✨
+# YCMJason's Diary
 
-This web app is inspired by Tom Riddle's Diary. I've literally enchanted this website with a piece of my soul 🪄🖤. So go ahead, talk to it, and learn more about me! 
+An enchanted diary, in the manner of Tom Riddle's. You write a question on the page —
+by hand or by keyboard — and the diary answers in Jason Yu's voice, one line at a time.
 
-![Tom Riddle's Diary](https://media4.giphy.com/media/v1.Y2lkPTc5MGI3NjExdHFqbmRuZmxoeWUycmV4ZHF0bjF6d2Q2eDFnZzg1dGZpZnNrcGJrcSZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/l0HUpalmo5lhCs0EM/giphy.gif)
+Live at **[diary.ycmjason.com](https://diary.ycmjason.com/)**.
 
-🔗 **Check it out here:** [diary.ycmjason.com](https://diary.ycmjason.com/) 🌍✨
+## How it works
 
-This project had two major challenges:
+**Handwriting.** Strokes drawn on the canvas are sent to Google's handwriting IME
+(`https://www.google.com/inputtools/request?ime=handwriting`), the same endpoint
+[handwriting.js](https://www.chenyuho.com/project/handwritingjs/) found. The stroke
+capture and request logic live in
+[HandwritingRecognizerCanvasController.ts](src/handwriting/HandwritingRecognizerCanvasController.ts).
+The canvas auto-submits 1.5s after the last stroke. Keyboard input is the alternative,
+toggled on the page.
 
-1. **Recognizing handwriting** ✍️
-2. **Running an LLM for free** 💸
+**Answers.** Free OpenRouter models, reached through `@tanstack/ai` and streamed into the
+page. The model list is picked at runtime from OpenRouter's catalogue — free, tool-capable,
+best intelligence index first, top 3 as a fallback chain, with `openrouter/free` as a last
+resort. Free models are rate-limited often, so "the ink will not come" is a designed state,
+not an edge case. See [streamText.ts](src/ai/streamText.ts).
 
+**Grounding.** The system prompt in [SYSTEM_PROMPT](src/ai/SYSTEM_PROMPT), plus Jason's
+live CV fetched from `https://ycmjason.com/cv.md`.
 
-## Recognizing Handwriting ✍️
+**Memory.** The last 12 messages are replayed to the model so follow-ups work. In memory
+only, never rendered, gone on reload. See [AppStore.ts](src/store/AppStore.ts).
 
-A Tom Riddle Diary wannabe that only accepts keyboard input? Absolutely unacceptable! 😤 So I set out to implement handwriting recognition on a canvas.
+## Stack
 
-### The Journey:
+Client-only React + Vite + Tailwind v4 + zustand + motion. No backend. PostHog captures
+submitted prompts and replies. Deployed to GitHub Pages on push to `main`
+([cd.yml](.github/workflows/cd.yml)).
 
-- **Tesseract.js 🤖**
-  - Great for printed text ✅
-  - Absolute trash for handwriting ❌
+The OpenRouter key ships in the bundle. There is no server to hide it behind; it is a free
+key by design.
 
-- **Transformers.js by 🤗 Hugging Face**
-  - Looked promising...
-  - Required users to download **huge models (~30s load time 😭)**
-  - Recognition results? Not even close! ❌
+## Running it
 
-- **The Breakthrough: Handwriting.js** 🔍
-  - **BOOM!** Found this hidden gem: [handwriting.js](https://www.chenyuho.com/project/handwritingjs/) 💎
-  - **How does it work?** 🤯 It **reverse-engineers Google's IME** by sending stroke data to Google's API:  
-    👉 `https://www.google.com/inputtools/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8`
-  - Results are **blazingly fast** ⚡ and super accurate 🎯!
+Node 26, pnpm.
 
-👨‍🔧 But the project was **5 years old** and looked like it was built in 2003... 😬 So I ~~stole~~ borrowed the core logic and rewrote it in [**modern JavaScript**](https://github.com/ycmjason/diary.ycmjason.com/blob/main/src/handwriting/HandwritingRecognizerCanvasController.ts)! Might publish it on JSR later if there’s demand! 🚀 Let me know if you're interested! 💬
+```sh
+pnpm install
+pnpm dev
+```
 
-## Running an LLM for Free 💸
+`.env.local`:
 
-For the LLM, I remembered this awesome project: [mlc-webllm](https://webllm.mlc.ai/), which runs models directly on your device! 🔥
+```sh
+VITE_OPENROUTER_API_KEY=
+VITE_POSTHOG_KEY=
+VITE_POSTHOG_HOST=
+```
 
-### The Journey:
+| Command | What |
+| --- | --- |
+| `pnpm dev` | Vite dev server |
+| `pnpm build` | typecheck, then build to `dist` |
+| `pnpm test` | assert-based checks for the reply-splitting utils |
+| `pnpm lint` / `pnpm check:fix` | Biome |
 
-- **MLC-WebLLM** ✅
-  - Model download time: 🚦 **30+ seconds** (Users will leave after 5 seconds, let's be real 😅)
-  - Inference speed:
-    - **M1 Max MacBook:** 5 seconds ⏳
-    - **Pixel 9 Pro Fold:** **30+ seconds** 🚨
-  - Turns out, my **system prompt was the culprit!** 😱 Longer prompts slow down inference **a lot**.
+Design and product notes: [DESIGN.md](DESIGN.md), [PRODUCT.md](PRODUCT.md).
 
-- **Transformers.js** ❌
-  - Even slower than MLC-WebLLM 😭
-  - Downloads the model in a single request without batching (or so it seems 🤔)
+## Author
 
-- **The Breakthrough: OpenRouter + Vercel AI SDK** 🎯
-  - Found a [GitHub list of free LLM APIs](https://github.com/cheahjs/free-llm-api-resources) 🏆
-  - **Settled on OpenRouter** and paired it with **Vercel’s [AI SDK](https://sdk.vercel.ai/)**
-  - **Final result?** Super smooth UX & fast responses! 🚀
-
-🚀 **The dev experience?** Absolute **chef's kiss** 👨‍🍳👌. **Huge thanks to Vercel & OpenRouter!** 🙌
-
-## Final Thoughts 🧠
-
-If this app doesn’t go viral, I’ll be sad. 😢 So please, go have fun with it! 🎉
-
-💬 **Feedback?** File an issue or ping me on [X](https://x.com/ycmjason) or [🦋](https://bsky.app/profile/ycmjason.com).
-
-## Author 👨‍💻
-
-**YCMJason** 🚀
+Jason Yu — [X](https://x.com/ycmjason), [Bluesky](https://bsky.app/profile/ycmjason.com).
+MIT licensed.
