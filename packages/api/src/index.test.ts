@@ -10,6 +10,7 @@ import {
   DiaryApi,
   MAX_HISTORY_MESSAGES,
   MAX_MESSAGE_CHARS,
+  MAX_MODEL_ID_CHARS,
   MAX_REQUEST_BYTES,
   MAX_REQUEST_MESSAGES,
   MAX_TOTAL_CHARS,
@@ -80,6 +81,7 @@ describe('@diary/api', () => {
       for (const event of [
         { type: 'delta' as const, delta: 'Ramen first.' },
         { type: 'done' as const },
+        { type: 'done' as const, model: 'google/gemma-4-31b-it:free' },
         {
           type: 'error' as const,
           code: 'UpstreamUnavailableError' as const,
@@ -90,6 +92,33 @@ describe('@diary/api', () => {
         const decoded = yield* Schema.decodeUnknownEffect(codec)(raw);
         expect(decoded).toEqual(event);
       }
+
+      const tooLongModel = yield* Effect.flip(
+        Schema.decodeUnknownEffect(ChatStreamEventSchema)({
+          type: 'done',
+          model: 'm'.repeat(MAX_MODEL_ID_CHARS + 1),
+        }),
+      );
+      expect(tooLongModel._tag).toBe('SchemaError');
+    }),
+  );
+
+  it.effect('accepts optional UUID sessionId and rejects malformed values', () =>
+    Effect.gen(function* () {
+      const validId = '550e8400-e29b-41d4-a716-446655440000';
+      const decoded = yield* Schema.decodeUnknownEffect(ChatRequestSchema)({
+        messages: [{ role: 'user', content: 'Hi' }],
+        sessionId: validId,
+      });
+      expect(decoded.sessionId).toBe(validId);
+
+      const bad = yield* Effect.flip(
+        Schema.decodeUnknownEffect(ChatRequestSchema)({
+          messages: [{ role: 'user', content: 'Hi' }],
+          sessionId: 'not-a-uuid',
+        }),
+      );
+      expect(bad._tag).toBe('SchemaError');
     }),
   );
 
@@ -111,6 +140,41 @@ describe('@diary/api', () => {
     );
     expect(
       new TextEncoder().encode(JSON.stringify({ messages: trimmed })).byteLength,
+    ).toBeLessThanOrEqual(MAX_REQUEST_BYTES);
+
+    const sessionId = '550e8400-e29b-41d4-a716-446655440000';
+    const withSession = buildChatTurn(heavyTurns, 'Still here?', sessionId);
+    expect(withSession).toBeDefined();
+    expect(
+      new TextEncoder().encode(JSON.stringify({ messages: withSession, sessionId })).byteLength,
+    ).toBeLessThanOrEqual(MAX_REQUEST_BYTES);
+  });
+
+  it('accounts for sessionId JSON byte overhead when near MAX_REQUEST_BYTES', () => {
+    const sessionId = '550e8400-e29b-41d4-a716-446655440000';
+    // Construct an exact boundary case where `{ messages }` is 10 bytes under MAX_REQUEST_BYTES
+    // (3 * 1700 CJK chars = 15,300 UTF-8 bytes) so adding `sessionId` (+51 bytes) forces dropping
+    // the oldest `(user, assistant)` pair.
+    const history: ChatMessage[] = [
+      { role: 'user', content: '漢'.repeat(1_700) },
+      { role: 'assistant', content: '漢'.repeat(1_700) },
+      { role: 'user', content: '漢'.repeat(1_700) },
+      { role: 'assistant', content: 'ok' },
+    ];
+    const baseBytes = new TextEncoder().encode(
+      JSON.stringify({ messages: [...history, { role: 'user', content: '' }] }),
+    ).byteLength;
+    const padLen = MAX_REQUEST_BYTES - baseBytes - 10;
+    expect(padLen).toBeGreaterThan(0);
+    expect(padLen).toBeLessThanOrEqual(MAX_MESSAGE_CHARS);
+    const prompt = 'p'.repeat(padLen);
+
+    const fitWithout = buildChatTurn(history, prompt);
+    const fitWith = buildChatTurn(history, prompt, sessionId);
+    expect(fitWithout).toHaveLength(5);
+    expect(fitWith).toHaveLength(3);
+    expect(
+      new TextEncoder().encode(JSON.stringify({ messages: fitWith, sessionId })).byteLength,
     ).toBeLessThanOrEqual(MAX_REQUEST_BYTES);
   });
 

@@ -61,13 +61,20 @@ export const toDiaryError = (error: StreamReplyError): DiaryError => {
   }
 };
 
+export type StreamReplyResult = {
+  readonly text: string;
+  /** Upstream model slug reported on the terminal `done` event, if present. */
+  readonly model: string | undefined;
+};
+
 export class DiaryClient extends Context.Service<
   DiaryClient,
   {
     readonly streamReply: (input: {
       readonly messages: readonly ChatMessage[];
+      readonly sessionId?: string | undefined;
       readonly onDelta: (delta: string) => void;
-    }) => Effect.Effect<string, StreamReplyError>;
+    }) => Effect.Effect<StreamReplyResult, StreamReplyError>;
   }
 >()('@diary/web/lib/DiaryClient') {
   static readonly layer = Layer.effect(
@@ -77,8 +84,13 @@ export class DiaryClient extends Context.Service<
       const api = yield* HttpApiClient.make(DiaryApi, { baseUrl });
 
       return DiaryClient.of({
-        streamReply: Effect.fn('DiaryClient.streamReply')(function* ({ messages, onDelta }) {
-          const stream = yield* api.chat.stream({ payload: { messages } }).pipe(
+        streamReply: Effect.fn('DiaryClient.streamReply')(function* ({
+          messages,
+          sessionId,
+          onDelta,
+        }) {
+          const payload = sessionId === undefined ? { messages } : { messages, sessionId };
+          const stream = yield* api.chat.stream({ payload }).pipe(
             Effect.timeoutOrElse({
               duration: SILENCE_LIMIT,
               orElse: () =>
@@ -106,6 +118,7 @@ export class DiaryClient extends Context.Service<
           );
 
           const textRef = yield* Ref.make('');
+          const modelRef = yield* Ref.make<string | undefined>(undefined);
           const isDoneRef = yield* Ref.make(false);
 
           yield* stream.pipe(
@@ -127,7 +140,9 @@ export class DiaryClient extends Context.Service<
                     Effect.andThen(Effect.sync(() => onDelta(event.delta))),
                   );
                 case 'done':
-                  return Ref.set(isDoneRef, true);
+                  return Ref.set(modelRef, event.model).pipe(
+                    Effect.andThen(Ref.set(isDoneRef, true)),
+                  );
                 case 'error':
                   return Effect.fail(
                     new StreamReplyError({ kind: 'upstream', message: event.message }),
@@ -144,7 +159,10 @@ export class DiaryClient extends Context.Service<
             });
           }
 
-          return yield* Ref.get(textRef);
+          return {
+            text: yield* Ref.get(textRef),
+            model: yield* Ref.get(modelRef),
+          };
         }),
       });
     }),

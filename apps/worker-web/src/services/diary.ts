@@ -1,9 +1,9 @@
 /**
  * Diary domain service: grounds replies on `SYSTEM_PROMPT`, the current UTC timestamp, and a
- * best-effort edge-cached fetch of Jason's live CV, then picks a free-model fallback chain and
- * delegates streaming to `OpenRouter`.
+ * best-effort edge-cached fetch of Jason's live CV, plans session-sticky free-model batches with
+ * tier-2 backups and short per-PoP failure cooldowns, and performs up to one pre-header retry.
  */
-import type { ChatMessage, ChatStreamEvent, UpstreamUnavailableError } from '@diary/api';
+import { type ChatMessage, type ChatStreamEvent, UpstreamUnavailableError } from '@diary/api';
 import * as Cause from 'effect/Cause';
 import * as Clock from 'effect/Clock';
 import * as Context from 'effect/Context';
@@ -14,28 +14,80 @@ import * as Layer from 'effect/Layer';
 import * as Option from 'effect/Option';
 import * as Random from 'effect/Random';
 import * as Schema from 'effect/Schema';
-import type * as Stream from 'effect/Stream';
+import * as Stream from 'effect/Stream';
 import SYSTEM_PROMPT from '../ai/SYSTEM_PROMPT?raw';
-import { EdgeCache, scheduleBackground } from '../platform/cache';
-import { pickModels } from '../utils/pickModels';
-import { OpenRouter } from './openrouter';
+import { EdgeCache, ExecutionCtx, scheduleBackground } from '../platform/cache';
+import {
+  isConcreteFreeModelId,
+  type ModelBatch,
+  makeSeededRandom,
+  planModelBatches,
+} from '../utils/pickModels';
+import {
+  type FreeModelPool,
+  OpenRouter,
+  type OpenRouterAttemptError,
+  UPSTREAM_CONNECT_TIMEOUT_MS,
+  UPSTREAM_ERROR_MESSAGE,
+} from './openrouter';
 
 export const CV_URL = 'https://ycmjason.com/cv.md';
 const CV_CACHE_KEY = 'https://cache.diary.internal/cv-v1';
-const POOL_CACHE_KEY = 'https://cache.diary.internal/models-free-v1';
+const POOL_CACHE_KEY = 'https://cache.diary.internal/models-free-v2';
+const COOLDOWN_CACHE_KEY = 'https://cache.diary.internal/models-cooldown-v1';
 const CV_TTL_SECONDS = 3_600;
 const POOL_TTL_SECONDS = 900;
+export const COOLDOWN_TTL_SECONDS = 60;
+const COOLDOWN_MS = COOLDOWN_TTL_SECONDS * 1_000;
 const CV_TIMEOUT = '4 seconds';
 const MAX_CV_CHARS = 32_000;
+const FIRST_ATTEMPT_CONNECT_CAP_MS = 11_000;
+const MIN_FIRST_ATTEMPT_BUDGET_MS = 1_000;
+const MIN_RETRY_BUDGET_MS = 1_500;
 
-const PoolCacheSchema = Schema.fromJsonString(Schema.Array(Schema.String));
+const PoolCacheSchema = Schema.fromJsonString(
+  Schema.Struct({
+    tier1: Schema.Array(Schema.String),
+    tier2: Schema.Array(Schema.String),
+  }),
+);
+
+const CooldownCacheSchema = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Finite));
+
+const pruneCooldowns = (
+  raw: Readonly<Record<string, number>>,
+  nowMs: number,
+): Record<string, number> => {
+  const active: Record<string, number> = {};
+  for (const [id, expiresAt] of Object.entries(raw)) {
+    if (isConcreteFreeModelId(id) && expiresAt > nowMs) {
+      active[id] = expiresAt;
+    }
+  }
+  return active;
+};
+
+const collectFailedModels = (
+  batch: ModelBatch,
+  error: OpenRouterAttemptError,
+): readonly string[] => {
+  if (error.scope === 'batch') {
+    return batch.filter(isConcreteFreeModelId);
+  }
+  if (error.scope === 'primary') {
+    return isConcreteFreeModelId(batch[0]) ? [batch[0]] : [];
+  }
+  return [];
+};
 
 export class Diary extends Context.Service<
   Diary,
   {
-    readonly reply: (
-      messages: readonly ChatMessage[],
-    ) => Effect.Effect<Stream.Stream<ChatStreamEvent>, UpstreamUnavailableError>;
+    readonly reply: (input: {
+      readonly messages: readonly ChatMessage[];
+      /** Ephemeral per-visit UUID used strictly for deterministic local model ordering. */
+      readonly sessionId?: string | undefined;
+    }) => Effect.Effect<Stream.Stream<ChatStreamEvent>, UpstreamUnavailableError>;
   }
 >()('@diary/worker-web/services/Diary') {
   static readonly layer = Layer.effect(
@@ -46,6 +98,8 @@ export class Diary extends Context.Service<
       const openRouter = yield* OpenRouter;
       const decodePool = Schema.decodeUnknownOption(PoolCacheSchema);
       const encodePool = Schema.encodeEffect(PoolCacheSchema);
+      const decodeCooldowns = Schema.decodeUnknownOption(CooldownCacheSchema);
+      const encodeCooldowns = Schema.encodeEffect(CooldownCacheSchema);
 
       const loadCv = Effect.fn('Diary.loadCv')(function* () {
         const cached = yield* cache.get(CV_CACHE_KEY);
@@ -73,15 +127,18 @@ export class Diary extends Context.Service<
         return fetched;
       });
 
-      const loadPool = Effect.fn('Diary.loadPool')(function* () {
+      const loadPool = Effect.fn('Diary.loadPool')(function* (): Effect.fn.Return<FreeModelPool> {
         const cached = yield* cache.get(POOL_CACHE_KEY);
         if (Option.isSome(cached)) {
           const decoded = decodePool(cached.value);
-          if (Option.isSome(decoded) && decoded.value.length > 0) return decoded.value;
+          if (Option.isSome(decoded) && decoded.value.tier1.length > 0) {
+            return decoded.value;
+          }
         }
 
         const fetched = yield* openRouter.fetchFreeModelPool();
-        if (fetched.length > 0) {
+        // Never cache a degraded all-tier-2 pool when the intelligence-ranked tier-1 fetch failed.
+        if (fetched.tier1.length > 0) {
           const encoded = yield* encodePool(fetched).pipe(Effect.orDie);
           yield* scheduleBackground(
             cache.put({ keyUrl: POOL_CACHE_KEY, value: encoded, ttlSeconds: POOL_TTL_SECONDS }),
@@ -90,28 +147,142 @@ export class Diary extends Context.Service<
         return fetched;
       });
 
+      const loadCooldowns = Effect.fn('Diary.loadCooldowns')(function* (nowMs: number) {
+        const cached = yield* cache.get(COOLDOWN_CACHE_KEY);
+        if (Option.isNone(cached)) return {} as Record<string, number>;
+        const decoded = decodeCooldowns(cached.value);
+        return Option.isSome(decoded) ? pruneCooldowns(decoded.value, nowMs) : {};
+      });
+
       return Diary.of({
-        reply: Effect.fn('Diary.reply')(function* (messages) {
-          const [cv, pool, nowMs, drawFirst, drawSecond] = yield* Effect.all(
-            [loadCv(), loadPool(), Clock.currentTimeMillis, Random.next, Random.next],
-            { concurrency: 2 },
+        reply: Effect.fn('Diary.reply')(function* ({ messages, sessionId }) {
+          // Anchor the 18s pre-header budget before cold cache fetches so total wait stays inside
+          // the browser's 20s initial silence limit.
+          const requestStartedAt = yield* Clock.currentTimeMillis;
+          const deadlineMs = requestStartedAt + UPSTREAM_CONNECT_TIMEOUT_MS;
+          const execCtx = yield* Effect.serviceOption(ExecutionCtx);
+
+          const [cv, pool, activeCooldowns, anonA, anonB] = yield* Effect.all(
+            [
+              loadCv(),
+              loadPool(),
+              loadCooldowns(requestStartedAt),
+              sessionId === undefined ? Random.next : Effect.succeed(0),
+              sessionId === undefined ? Random.next : Effect.succeed(0),
+            ],
+            { concurrency: 'unbounded' },
           );
 
-          const draws = [drawFirst, drawSecond];
-          let drawIndex = 0;
-          const models = pickModels(pool, () => {
-            const value = draws[drawIndex] ?? 0;
-            drawIndex += 1;
-            return value;
+          const nextRandom = makeSeededRandom(sessionId ?? `anon:${anonA}:${anonB}`);
+          const batches = planModelBatches({
+            tier1: pool.tier1,
+            tier2: pool.tier2,
+            cooledDown: new Set(Object.keys(activeCooldowns)),
+            nextRandom,
           });
 
-          const todayIso = Temporal.Instant.fromEpochMilliseconds(nowMs).toString();
+          const pendingCooldowns = new Set<string>();
+          let flushed = false;
+
+          const recordCooldowns = (ids: readonly string[]): void => {
+            for (const id of ids) {
+              if (isConcreteFreeModelId(id)) pendingCooldowns.add(id);
+            }
+          };
+
+          // Accumulate all failures from this request and persist at most once so two background
+          // writes built from the same initial snapshot never clobber each other.
+          const flushCooldowns = (): Effect.Effect<void> =>
+            Effect.suspend(() => {
+              if (flushed || pendingCooldowns.size === 0) return Effect.void;
+              flushed = true;
+              return Effect.gen(function* () {
+                const nowMs = yield* Clock.currentTimeMillis;
+                const merged = pruneCooldowns(activeCooldowns, nowMs);
+                const expiresAt = nowMs + COOLDOWN_MS;
+                for (const id of pendingCooldowns) {
+                  merged[id] = expiresAt;
+                }
+                const encoded = yield* encodeCooldowns(merged).pipe(Effect.orDie);
+                const write = cache.put({
+                  keyUrl: COOLDOWN_CACHE_KEY,
+                  value: encoded,
+                  ttlSeconds: COOLDOWN_TTL_SECONDS,
+                });
+                const scheduled = scheduleBackground(write);
+                if (Option.isSome(execCtx)) {
+                  yield* Effect.provideService(scheduled, ExecutionCtx, execCtx.value);
+                } else {
+                  yield* scheduled;
+                }
+              });
+            });
+
+          const todayIso = Temporal.Instant.fromEpochMilliseconds(requestStartedAt).toString();
           const systemPrompts = [
             `Today's date: ${todayIso}\n${SYSTEM_PROMPT}`,
             ...(cv !== '' ? [`### Jason Yu's CV\n\n${cv}`] : []),
           ];
 
-          return yield* openRouter.streamChat({ models, systemPrompts, messages });
+          const [firstBatch, secondBatch] = batches;
+          const remainingBeforeFirst = deadlineMs - (yield* Clock.currentTimeMillis);
+          const firstTimeoutMs =
+            secondBatch === undefined
+              ? Math.max(MIN_FIRST_ATTEMPT_BUDGET_MS, remainingBeforeFirst)
+              : Math.max(
+                  MIN_FIRST_ATTEMPT_BUDGET_MS,
+                  Math.min(FIRST_ATTEMPT_CONNECT_CAP_MS, remainingBeforeFirst),
+                );
+
+          const openBatch = (batch: ModelBatch, connectTimeoutMs: number, attempt: number) =>
+            openRouter.streamChat({
+              models: batch,
+              systemPrompts,
+              messages,
+              connectTimeoutMs,
+              attempt,
+              onCooldownModels: recordCooldowns,
+            });
+
+          const failUnavailable = () =>
+            flushCooldowns().pipe(
+              Effect.andThen(new UpstreamUnavailableError({ message: UPSTREAM_ERROR_MESSAGE })),
+            );
+
+          const stream = yield* openBatch(firstBatch, firstTimeoutMs, 1).pipe(
+            Effect.catchTag('OpenRouterAttemptError', firstError =>
+              Effect.gen(function* () {
+                recordCooldowns(collectFailedModels(firstBatch, firstError));
+                if (!firstError.retryable || secondBatch === undefined) {
+                  return yield* failUnavailable();
+                }
+
+                // Measure remaining budget *after* the failed response body cancel completes.
+                const remainingBeforeSecond = deadlineMs - (yield* Clock.currentTimeMillis);
+                if (remainingBeforeSecond < MIN_RETRY_BUDGET_MS) {
+                  return yield* failUnavailable();
+                }
+
+                yield* Effect.logInfo('openrouter retrying with backup batch').pipe(
+                  Effect.annotateLogs({
+                    reason: firstError.reason,
+                    primaryModel: firstBatch[0],
+                    nextModel: secondBatch[0],
+                    remainingMs: remainingBeforeSecond,
+                  }),
+                );
+
+                return yield* openBatch(secondBatch, remainingBeforeSecond, 2).pipe(
+                  Effect.catchTag('OpenRouterAttemptError', secondError => {
+                    recordCooldowns(collectFailedModels(secondBatch, secondError));
+                    return failUnavailable();
+                  }),
+                );
+              }),
+            ),
+          );
+
+          return stream.pipe(Stream.ensuring(flushCooldowns()));
         }),
       });
     }),

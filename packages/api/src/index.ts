@@ -27,6 +27,9 @@ export const MAX_TOTAL_CHARS = 10_000;
 /** Strict UTF-8 request body cap enforced before JSON parsing on `POST /api/chat`. */
 export const MAX_REQUEST_BYTES = 16_384;
 
+/** Maximum trimmed character length of an upstream model identifier echoed on `done`. */
+export const MAX_MODEL_ID_CHARS = 128;
+
 export const ErrorMessageSchema = Schema.String.annotate({
   description:
     'Human-readable explanation of what went wrong. Match on `code`, not on this message text.',
@@ -136,6 +139,14 @@ const withinTotalCharBudget = Schema.makeFilter<readonly ChatMessage[]>(
   },
 );
 
+export const SessionIdSchema = Schema.String.pipe(
+  Schema.check(Schema.isUUID()),
+  Schema.annotate({
+    description:
+      'Optional ephemeral per-visit UUID used solely to keep model selection steady within a visit.',
+  }),
+);
+
 export const ChatRequestSchema = Schema.Struct({
   messages: Schema.Array(ChatMessageSchema)
     .annotate({
@@ -149,6 +160,7 @@ export const ChatRequestSchema = Schema.Struct({
         withinTotalCharBudget,
       ),
     ),
+  sessionId: Schema.optionalKey(SessionIdSchema),
 }).annotate({ description: 'Payload accepted by `POST /api/chat`.' });
 export type ChatRequest = typeof ChatRequestSchema.Type;
 
@@ -159,6 +171,14 @@ export const ChatDeltaEventSchema = Schema.Struct({
 
 export const ChatDoneEventSchema = Schema.Struct({
   type: Schema.Literal('done'),
+  model: Schema.optionalKey(
+    Schema.Trim.pipe(
+      Schema.annotateEncoded({
+        description: `Optional upstream model slug that completed the reply (1–${MAX_MODEL_ID_CHARS} characters).`,
+      }),
+      Schema.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_MODEL_ID_CHARS)),
+    ),
+  ),
 }).annotate({ description: 'Clean end-of-reply marker.' });
 
 export const ChatErrorCodeSchema = Schema.Literals(['UpstreamUnavailableError']).annotate({
@@ -228,24 +248,31 @@ export const DiaryApi = HttpApi.make('diary')
 
 const textEncoder = new TextEncoder();
 
-const encodedRequestBytes = (messages: readonly ChatMessage[]): number =>
-  textEncoder.encode(JSON.stringify({ messages })).byteLength;
+const encodedRequestBytes = (
+  messages: readonly ChatMessage[],
+  sessionId?: string | undefined,
+): number =>
+  textEncoder.encode(
+    JSON.stringify(sessionId === undefined ? { messages } : { messages, sessionId }),
+  ).byteLength;
 
 /**
  * Combines prior completed history with the new trimmed prompt and trims the oldest complete
  * `(user, assistant)` pairs first (then any lone leading message) until count, character, and
- * UTF-8 JSON byte budgets fit. Never exceeds `MAX_MESSAGE_CHARS` on the current prompt (returns
- * `undefined` if the prompt itself is empty or alone cannot fit the server caps).
+ * UTF-8 JSON byte budgets fit (including optional `sessionId` wire overhead). Never exceeds
+ * `MAX_MESSAGE_CHARS` on the current prompt (returns `undefined` if the prompt itself is empty or
+ * alone cannot fit the server caps).
  */
 export const buildChatTurn = (
   history: readonly ChatMessage[],
   rawPrompt: string,
+  sessionId?: string | undefined,
 ): readonly ChatMessage[] | undefined => {
   const prompt = rawPrompt.trim();
   if (prompt.length === 0 || prompt.length > MAX_MESSAGE_CHARS) return undefined;
 
   const current: ChatMessage = { role: 'user', content: prompt };
-  if (encodedRequestBytes([current]) > MAX_REQUEST_BYTES) return undefined;
+  if (encodedRequestBytes([current], sessionId) > MAX_REQUEST_BYTES) return undefined;
 
   // Normalize prior entries so a verbose model reply (>MAX_MESSAGE_CHARS) can never fail schema
   // validation and lock out later turns in the same visit.
@@ -256,7 +283,7 @@ export const buildChatTurn = (
   const fits = (candidate: readonly ChatMessage[]): boolean =>
     candidate.length <= MAX_REQUEST_MESSAGES &&
     totalChars(candidate) <= MAX_TOTAL_CHARS &&
-    encodedRequestBytes(candidate) <= MAX_REQUEST_BYTES;
+    encodedRequestBytes(candidate, sessionId) <= MAX_REQUEST_BYTES;
 
   const dropOldest = (remaining: readonly ChatMessage[]): readonly ChatMessage[] => {
     const candidate = [...remaining, current];

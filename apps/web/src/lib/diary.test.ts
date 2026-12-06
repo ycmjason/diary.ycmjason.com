@@ -11,6 +11,7 @@ import {
   beginReading,
   closeDiary,
   getHistory,
+  getSessionId,
   isActiveRequest,
   openDiary,
   resetDiaryStore,
@@ -49,15 +50,20 @@ describe('DiaryClient & runDiaryTurn', () => {
         resetDiaryStore();
         openDiary();
         const seenPayloads: ChatMessage[][] = [];
+        const seenSessions: (string | undefined)[] = [];
 
         const layer = layerFromFetch(async (_input, init) => {
           const bodyText = new TextDecoder().decode(init?.body as Uint8Array);
-          const parsed = JSON.parse(bodyText) as { messages: ChatMessage[] };
+          const parsed = JSON.parse(bodyText) as {
+            messages: ChatMessage[];
+            sessionId?: string;
+          };
           seenPayloads.push(parsed.messages);
+          seenSessions.push(parsed.sessionId);
           const turnNumber = seenPayloads.length;
           return sseResponse([
             `data: ${JSON.stringify({ type: 'delta', delta: `Line ${turnNumber}.` })}\n\n`,
-            `data: ${JSON.stringify({ type: 'done' })}\n\n`,
+            `data: ${JSON.stringify({ type: 'done', model: 'google/gemma-4-31b-it:free' })}\n\n`,
           ]);
         });
 
@@ -65,7 +71,14 @@ describe('DiaryClient & runDiaryTurn', () => {
           const outcome = yield* runDiaryTurn(`Question ${i}`).pipe(Effect.provide(layer));
           expect(outcome.error).toBeUndefined();
           expect(outcome.response).toBe(`Line ${i}.`);
+          expect(outcome.model).toBe('google/gemma-4-31b-it:free');
         }
+
+        expect(seenSessions[0]).toBeDefined();
+        expect(new Set(seenSessions).size).toBe(1);
+        closeDiary();
+        openDiary();
+        expect(getSessionId()).toBe(seenSessions[0]);
 
         expect(seenPayloads[5]).toHaveLength(11);
         expect(seenPayloads[6]).toHaveLength(13);
@@ -154,12 +167,13 @@ describe('DiaryClient & runDiaryTurn', () => {
           layerFromFetch(async () =>
             sseResponse([
               `data: ${JSON.stringify({ type: 'delta', delta: '🔥✨' })}\n\n`,
-              `data: ${JSON.stringify({ type: 'done' })}\n\n`,
+              `data: ${JSON.stringify({ type: 'done', model: 'vendor/emoji:free' })}\n\n`,
             ]),
           ),
         ),
       );
       expect(outcome.error).toEqual(EMPTY_REPLY_ERROR);
+      expect(outcome.model).toBe('vendor/emoji:free');
       expect(getHistory()).toHaveLength(0);
     }),
   );
@@ -241,6 +255,26 @@ describe('DiaryClient & runDiaryTurn', () => {
     expect(isActiveRequest(secondToken)).toBe(true);
   });
 
+  it('omits sessionId cleanly when crypto.randomUUID is unavailable', () => {
+    resetDiaryStore();
+    const original = globalThis.crypto.randomUUID;
+    Object.defineProperty(globalThis.crypto, 'randomUUID', {
+      configurable: true,
+      value: () => {
+        throw new Error('insecure context');
+      },
+    });
+    try {
+      expect(getSessionId()).toBeUndefined();
+    } finally {
+      Object.defineProperty(globalThis.crypto, 'randomUUID', {
+        configurable: true,
+        value: original,
+      });
+      resetDiaryStore();
+    }
+  });
+
   it.effect('ignores late deltas and completion after closing the diary mid-reply', () =>
     Effect.gen(function* () {
       resetDiaryStore();
@@ -256,7 +290,7 @@ describe('DiaryClient & runDiaryTurn', () => {
               yield* Deferred.succeed(started, undefined);
               yield* Deferred.await(release);
               onDelta('Ghost reply.');
-              return 'Ghost reply.';
+              return { text: 'Ghost reply.', model: 'vendor/ghost:free' };
             }),
         }),
       );

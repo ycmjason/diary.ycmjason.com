@@ -11,6 +11,19 @@ let history: readonly ChatMessage[] = [];
 // chunk or completion can never write back into a closed or cleared page.
 let activeRequestId = 0;
 
+// Ephemeral per-visit UUID kept in memory beside `history` (persists across closing the cover,
+// gone on reload, never stored or logged). `null` means not yet generated.
+let sessionId: string | undefined | null = null;
+
+const createSessionId = (): string | undefined => {
+  try {
+    return globalThis.crypto?.randomUUID?.();
+  } catch {
+    // Insecure origins (e.g. LAN `http://192.168.x`) lack `crypto.randomUUID`; omit cleanly.
+    return undefined;
+  }
+};
+
 export type { DiaryError };
 
 export const useAppStore = create<{
@@ -39,12 +52,20 @@ export const useAppStore = create<{
 
 export const getHistory = (): readonly ChatMessage[] => history;
 
+export const getSessionId = (): string | undefined => {
+  if (sessionId === null) {
+    sessionId = createSessionId();
+  }
+  return sessionId;
+};
+
 export const isActiveRequest = (requestId: number): boolean => requestId === activeRequestId;
 
-/** Resets store, memory, and request counter between unit tests. */
+/** Resets store, memory, visit session ID, and request counter between unit tests. */
 export const resetDiaryStore = (): void => {
   history = [];
   activeRequestId = 0;
+  sessionId = null;
   useAppStore.setState({
     isOpen: false,
     inputMode: 'handwriting',

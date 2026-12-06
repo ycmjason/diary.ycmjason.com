@@ -71,11 +71,12 @@ export const Page = (): ReactNode => {
     if (!Exit.isSuccess(exit) || exit.value.isStale) return;
     // how often the free pool is exhausted is the most operationally useful thing this
     // site can know, and a failed turn used to log only `response: undefined`
-    const { response: written, error: failure } = exit.value;
+    const { response: written, model, error: failure } = exit.value;
     posthog.capture('submit llm', {
       prompt,
       inputMode,
       response: written,
+      model,
       failed: failure !== undefined,
       failureReason: failure?.reason,
     });

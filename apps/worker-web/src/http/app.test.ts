@@ -15,7 +15,12 @@ import { makeWorkerLayer } from '../layer';
 import { EdgeCache } from '../platform/cache';
 import { type RateLimitBinding, RateLimits } from '../platform/rate-limits';
 import { CV_URL } from '../services/diary';
-import { OPENROUTER_CHAT_URL, OPENROUTER_MODELS_URL, OpenRouter } from '../services/openrouter';
+import {
+  OPENROUTER_BACKUP_MODELS_URL,
+  OPENROUTER_CHAT_URL,
+  OPENROUTER_MODELS_URL,
+  OpenRouter,
+} from '../services/openrouter';
 import { HttpApp } from './app';
 
 const SECRET_KEY = 'sk-or-v1-test-sentinel-do-not-leak';
@@ -175,7 +180,9 @@ describe('Worker HttpApp', () => {
       fetch: async input => {
         const url = String(input);
         if (url === CV_URL) return new Response('CV text', { status: 200 });
-        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(JSON.stringify({ data: [] }));
+        }
         return new Response(
           sseBody([
             'data: {"choices":[{"delta":{"content":"Hi."},"finish_reason":"stop"}]}\n\n',
@@ -261,6 +268,17 @@ describe('Worker HttpApp', () => {
       const rTooMany = await app.handler(chatRequest(JSON.stringify({ messages: fourteen })));
       expect(rTooMany.status).toBe(400);
 
+      const rBadSession = await app.handler(
+        chatRequest(
+          JSON.stringify({
+            messages: [{ role: 'user', content: 'Hi' }],
+            sessionId: 'not-a-uuid',
+          }),
+        ),
+      );
+      expect(rBadSession.status).toBe(400);
+      expect(await rBadSession.json()).toMatchObject({ code: 'InvalidRequestError' });
+
       expect(fetchCalls).toBe(0);
     } finally {
       await app.cleanup();
@@ -307,6 +325,19 @@ describe('Worker HttpApp', () => {
             { status: 200, headers: { 'content-type': 'application/json' } },
           );
         }
+        if (url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: 'good/model-a:free',
+                  pricing: { prompt: '0', completion: '0' },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
         if (url === OPENROUTER_CHAT_URL) {
           seenHeaders = new Headers(init?.headers);
           seenPayload = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)) as Record<
@@ -316,8 +347,8 @@ describe('Worker HttpApp', () => {
           return new Response(
             sseBody([
               ': OPENROUTER PROCESSING\n\n',
-              'data: {"choices":[{"delta":{"content":"Ramen "}}]}\n\n',
-              'data: {"choices":[{"delta":{"content":"first."},"finish_reason":"stop"}]}\n\n',
+              'data: {"model":null,"choices":[{"delta":{"content":"Ramen "}}]}\n\n',
+              'data: {"model":"good/model-a:free","choices":[{"delta":{"content":"first."},"finish_reason":"stop"}]}\n\n',
               'data: [DONE]\n\n',
             ]),
             { status: 200, headers: { 'content-type': 'text/event-stream' } },
@@ -347,7 +378,7 @@ describe('Worker HttpApp', () => {
       expect(events).toEqual([
         { type: 'delta', delta: 'Ramen ' },
         { type: 'delta', delta: 'first.' },
-        { type: 'done' },
+        { type: 'done', model: 'good/model-a:free' },
       ]);
 
       expect(seenHeaders?.get('authorization')).toBe(`Bearer ${SECRET_KEY}`);
@@ -361,7 +392,7 @@ describe('Worker HttpApp', () => {
         max_completion_tokens: 800,
         tool_choice: 'none',
         reasoning: { effort: 'none' },
-        provider: { max_price: { prompt: 0, completion: 0 } },
+        provider: { max_price: { prompt: 0, completion: 0 }, sort: 'latency' },
       });
 
       // Allow detached cache-fill fibers to complete, then verify a second request hits cache.
@@ -383,7 +414,11 @@ describe('Worker HttpApp', () => {
       logs,
       fetch: async input => {
         const url = String(input);
-        if (url === CV_URL || url === OPENROUTER_MODELS_URL) {
+        if (
+          url === CV_URL ||
+          url === OPENROUTER_MODELS_URL ||
+          url === OPENROUTER_BACKUP_MODELS_URL
+        ) {
           return new Response('down', { status: 502 });
         }
         return new Response('upstream quota exceeded internal detail', { status: 429 });
@@ -415,7 +450,9 @@ describe('Worker HttpApp', () => {
       fetch: async input => {
         const url = String(input);
         if (url === CV_URL) return new Response('', { status: 200 });
-        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(JSON.stringify({ data: [] }));
+        }
         return new Response(
           new ReadableStream<Uint8Array>(
             {
@@ -457,7 +494,9 @@ describe('Worker HttpApp', () => {
       fetch: async input => {
         const url = String(input);
         if (url === CV_URL) return new Response('', { status: 200 });
-        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(JSON.stringify({ data: [] }));
+        }
         fetchCalls += 1;
         return new Response('unexpected', { status: 500 });
       },
@@ -531,7 +570,9 @@ describe('Worker HttpApp', () => {
       fetch: async (input, init) => {
         const url = String(input);
         if (url === CV_URL) return new Response('', { status: 200 });
-        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(JSON.stringify({ data: [] }));
+        }
         markStarted?.();
         return new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () => {
@@ -570,7 +611,9 @@ describe('Worker HttpApp', () => {
       fetch: async input => {
         const url = String(input);
         if (url === CV_URL) return new Response('', { status: 200 });
-        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(JSON.stringify({ data: [] }));
+        }
         return new Response(
           new ReadableStream<Uint8Array>({
             start(controller) {
@@ -709,4 +752,295 @@ describe('Worker HttpApp', () => {
       ]);
     }),
   );
+
+  it('retries once with untried models on pre-header 429, keeps sessionId sticky/private, and cools failed batch', async () => {
+    const sessionId = '550e8400-e29b-41d4-a716-446655440000';
+    const logs: unknown[] = [];
+    const seenBatches: (readonly string[])[] = [];
+    const seenBodies: Record<string, unknown>[] = [];
+    const tier1 = ['a', 'b', 'c', 'd', 'e'].map(k => ({
+      id: `tier1/${k}:free`,
+      pricing: { prompt: '0', completion: '0' },
+    }));
+    const tier2 = [
+      ...tier1,
+      { id: 'tier2/x:free', pricing: { prompt: '0', completion: '0' } },
+      { id: 'tier2/y:free', pricing: { prompt: '0', completion: '0' } },
+    ];
+
+    let chatCalls = 0;
+    const app = makeTestHandler({
+      logs,
+      fetch: async (input, init) => {
+        const url = String(input);
+        if (url === CV_URL) return new Response('CV', { status: 200 });
+        if (url === OPENROUTER_MODELS_URL) {
+          return new Response(JSON.stringify({ data: tier1 }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(JSON.stringify({ data: tier2 }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        chatCalls += 1;
+        const payload = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)) as {
+          models: string[];
+        };
+        seenBatches.push(payload.models);
+        seenBodies.push(payload);
+        if (chatCalls === 1) {
+          return new Response('rate limited', { status: 429 });
+        }
+        const winner = payload.models[0];
+        return new Response(
+          sseBody([
+            `data: {"model":"${winner}","choices":[{"delta":{"content":"Recovered."},"finish_reason":"stop"}]}\n\n`,
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        );
+      },
+    });
+
+    try {
+      const res1 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Turn 1' }], sessionId })),
+      );
+      expect(res1.status).toBe(200);
+      const events1 = parseSseData(await res1.text());
+      expect(chatCalls).toBe(2);
+      const batch1 = seenBatches[0] ?? [];
+      const batch2 = seenBatches[1] ?? [];
+      expect(batch1).toHaveLength(3);
+      expect(batch2).toHaveLength(3);
+      expect(batch2[2]).toBe('openrouter/free');
+      expect(batch1.every(id => !batch2.includes(id))).toBe(true);
+      expect(events1.at(-1)).toEqual({ type: 'done', model: batch2[0] });
+
+      // Never forward or log the ephemeral visit `sessionId`.
+      expect(JSON.stringify(seenBodies)).not.toContain(sessionId);
+      expect(JSON.stringify(logs)).not.toContain(sessionId);
+
+      // Wait for background cooldown flush; turn 2 must skip all three models from batch 1
+      // and spill cleanly into tier-2 backups behind the remaining tier-1 picks.
+      await new Promise(resolve => setTimeout(resolve, 25));
+      const res2 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Turn 2' }], sessionId })),
+      );
+      expect(res2.status).toBe(200);
+      await res2.text();
+      const turn2Batch = seenBatches[2] ?? [];
+      expect(turn2Batch[0]).toBe(batch2[0]);
+      expect(turn2Batch[1]).toBe(batch2[1]);
+      expect(turn2Batch[2]?.startsWith('tier2/')).toBe(true);
+      expect(batch1.every(id => !turn2Batch.includes(id))).toBe(true);
+
+      // Turn 3 with the exact same sessionId stays sticky on the same batch order.
+      const res3 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Turn 3' }], sessionId })),
+      );
+      await res3.text();
+      expect(seenBatches[3]).toEqual(turn2Batch);
+    } finally {
+      await app.cleanup();
+    }
+  });
+
+  it('does not retry or cool down models on non-retryable 401 auth errors', async () => {
+    const tier1 = ['a', 'b', 'c', 'd'].map(k => ({
+      id: `tier1/${k}:free`,
+      pricing: { prompt: '0', completion: '0' },
+    }));
+    const seenBatches: (readonly string[])[] = [];
+    let chatCalls = 0;
+
+    const app = makeTestHandler({
+      fetch: async (input, init) => {
+        const url = String(input);
+        if (url === CV_URL) return new Response('', { status: 200 });
+        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: tier1 }));
+        if (url === OPENROUTER_BACKUP_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        chatCalls += 1;
+        const payload = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)) as {
+          models: string[];
+        };
+        seenBatches.push(payload.models);
+        return new Response('unauthorized', { status: 401 });
+      },
+    });
+
+    const sessionId = '550e8400-e29b-41d4-a716-446655440001';
+    try {
+      const r1 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], sessionId })),
+      );
+      expect(r1.status).toBe(503);
+      expect(chatCalls).toBe(1);
+
+      await new Promise(resolve => setTimeout(resolve, 25));
+      const r2 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], sessionId })),
+      );
+      expect(r2.status).toBe(503);
+      expect(chatCalls).toBe(2);
+      expect(seenBatches[1]).toEqual(seenBatches[0]);
+    } finally {
+      await app.cleanup();
+    }
+  });
+
+  it('cools only batch[0] on transport error, and cools skipped batch prefixes + pre-delta errors', async () => {
+    const tier1 = ['a', 'b', 'c', 'd', 'e'].map(k => ({
+      id: `tier1/${k}:free`,
+      pricing: { prompt: '0', completion: '0' },
+    }));
+    const seenBatches: (readonly string[])[] = [];
+    let chatCalls = 0;
+
+    const app = makeTestHandler({
+      fetch: async (input, init) => {
+        const url = String(input);
+        if (url === CV_URL) return new Response('', { status: 200 });
+        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: tier1 }));
+        if (url === OPENROUTER_BACKUP_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        chatCalls += 1;
+        const payload = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)) as {
+          models: string[];
+        };
+        seenBatches.push(payload.models);
+
+        // Call 1 (turn 1 attempt 1): transport error -> cools ONLY batch[0], triggers retry.
+        if (chatCalls === 1) {
+          throw new TypeError('socket reset');
+        }
+        // Call 2 (turn 1 attempt 2): batch[1] answers -> cools skipped batch[0] as well.
+        if (chatCalls === 2) {
+          const second = payload.models[1];
+          return new Response(
+            sseBody([
+              `data: {"model":"${second}","choices":[{"delta":{"content":"Ok."},"finish_reason":"stop"}]}\n\n`,
+              'data: [DONE]\n\n',
+            ]),
+            { status: 200, headers: { 'content-type': 'text/event-stream' } },
+          );
+        }
+        // Call 3 (turn 2): pre-delta stream error naming batch[0] -> cools that culprit.
+        if (chatCalls === 3) {
+          const first = payload.models[0];
+          return new Response(
+            sseBody([`data: {"model":"${first}","error":{"code":502,"message":"down"}}\n\n`]),
+            { status: 200, headers: { 'content-type': 'text/event-stream' } },
+          );
+        }
+        return new Response(
+          sseBody([
+            'data: {"model":"unrelated/router-pick:free","choices":[{"delta":{"content":"Done."},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        );
+      },
+    });
+
+    const sessionId = '550e8400-e29b-41d4-a716-446655440002';
+    try {
+      const r1 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'One' }], sessionId })),
+      );
+      expect(r1.status).toBe(200);
+      await r1.text();
+      await new Promise(resolve => setTimeout(resolve, 25));
+
+      const attempt1 = seenBatches[0] ?? [];
+      const attempt2 = seenBatches[1] ?? [];
+      const transportFailed = attempt1[0];
+      const untouchedFromAttempt1 = attempt1[1];
+      const skippedInAttempt2 = attempt2[0];
+
+      const r2 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Two' }], sessionId })),
+      );
+      await r2.text();
+      await new Promise(resolve => setTimeout(resolve, 25));
+
+      const turn2Batch = seenBatches[2] ?? [];
+      expect(turn2Batch).not.toContain(transportFailed);
+      expect(turn2Batch).not.toContain(skippedInAttempt2);
+      expect(turn2Batch).toContain(untouchedFromAttempt1);
+
+      const preDeltaFailed = turn2Batch[0];
+      const r3 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Three' }], sessionId })),
+      );
+      await r3.text();
+      expect(seenBatches[3]).not.toContain(preDeltaFailed);
+    } finally {
+      await app.cleanup();
+    }
+  });
+
+  it('uses tier2 when tier1 fails without caching the degraded pool', async () => {
+    let tier1Calls = 0;
+    const seenBatches: (readonly string[])[] = [];
+
+    const app = makeTestHandler({
+      fetch: async (input, init) => {
+        const url = String(input);
+        if (url === CV_URL) return new Response('', { status: 200 });
+        if (url === OPENROUTER_MODELS_URL) {
+          tier1Calls += 1;
+          if (tier1Calls === 1) return new Response('down', { status: 502 });
+          return new Response(
+            JSON.stringify({
+              data: [{ id: 'tier1/recovered:free', pricing: { prompt: '0', completion: '0' } }],
+            }),
+          );
+        }
+        if (url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(
+            JSON.stringify({
+              data: [{ id: 'tier2/backup:free', pricing: { prompt: '0', completion: '0' } }],
+            }),
+          );
+        }
+        const payload = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)) as {
+          models: string[];
+        };
+        seenBatches.push(payload.models);
+        return new Response(
+          sseBody([
+            'data: {"choices":[{"delta":{"content":"Hi."},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        );
+      },
+    });
+
+    try {
+      const r1 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'First' }] })),
+      );
+      await r1.text();
+      expect(seenBatches[0]).toEqual(['tier2/backup:free', 'openrouter/free']);
+
+      await new Promise(resolve => setTimeout(resolve, 25));
+      const r2 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Second' }] })),
+      );
+      await r2.text();
+      expect(tier1Calls).toBe(2);
+      expect(seenBatches[1]).toEqual([
+        'tier1/recovered:free',
+        'tier2/backup:free',
+        'openrouter/free',
+      ]);
+    } finally {
+      await app.cleanup();
+    }
+  });
 });
