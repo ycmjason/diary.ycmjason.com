@@ -190,32 +190,31 @@ export class Diary extends Context.Service<
             }
           };
 
-          // Accumulate all failures from this request and persist at most once so two background
-          // writes built from the same initial snapshot never clobber each other.
+          // Accumulate all failures from this request and persist at most once, re-reading the
+          // cache inside the background write so concurrent requests' cooldowns are preserved.
           const flushCooldowns = (): Effect.Effect<void> =>
             Effect.suspend(() => {
               if (flushed || pendingCooldowns.size === 0) return Effect.void;
               flushed = true;
-              return Effect.gen(function* () {
+              const additions = [...pendingCooldowns];
+              const write = Effect.gen(function* () {
                 const nowMs = yield* Clock.currentTimeMillis;
-                const merged = pruneCooldowns(activeCooldowns, nowMs);
+                const latest = yield* loadCooldowns(nowMs);
                 const expiresAt = nowMs + COOLDOWN_MS;
-                for (const id of pendingCooldowns) {
-                  merged[id] = expiresAt;
+                for (const id of additions) {
+                  latest[id] = expiresAt;
                 }
-                const encoded = yield* encodeCooldowns(merged).pipe(Effect.orDie);
-                const write = cache.put({
+                const encoded = yield* encodeCooldowns(latest).pipe(Effect.orDie);
+                yield* cache.put({
                   keyUrl: COOLDOWN_CACHE_KEY,
                   value: encoded,
                   ttlSeconds: COOLDOWN_TTL_SECONDS,
                 });
-                const scheduled = scheduleBackground(write);
-                if (Option.isSome(execCtx)) {
-                  yield* Effect.provideService(scheduled, ExecutionCtx, execCtx.value);
-                } else {
-                  yield* scheduled;
-                }
               });
+              const scheduled = scheduleBackground(write);
+              return Option.isSome(execCtx)
+                ? Effect.provideService(scheduled, ExecutionCtx, execCtx.value)
+                : scheduled;
             });
 
           const todayIso = Temporal.Instant.fromEpochMilliseconds(requestStartedAt).toString();
@@ -273,6 +272,7 @@ export class Diary extends Context.Service<
                 );
 
                 return yield* openBatch(secondBatch, remainingBeforeSecond, 2).pipe(
+                  Effect.onInterrupt(() => flushCooldowns()),
                   Effect.catchTag('OpenRouterAttemptError', secondError => {
                     recordCooldowns(collectFailedModels(secondBatch, secondError));
                     return failUnavailable();

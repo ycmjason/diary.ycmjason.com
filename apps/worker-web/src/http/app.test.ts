@@ -14,7 +14,7 @@ import * as TestClock from 'effect/testing/TestClock';
 import { makeWorkerLayer } from '../layer';
 import { EdgeCache } from '../platform/cache';
 import { type RateLimitBinding, RateLimits } from '../platform/rate-limits';
-import { CV_URL } from '../services/diary';
+import { CV_URL, Diary } from '../services/diary';
 import {
   OPENROUTER_BACKUP_MODELS_URL,
   OPENROUTER_CHAT_URL,
@@ -1043,4 +1043,159 @@ describe('Worker HttpApp', () => {
       await app.cleanup();
     }
   });
+
+  it('cools down a model that completes cleanly with zero content deltas so sticky retries rotate', async () => {
+    const tier1 = ['a', 'b', 'c'].map(k => ({
+      id: `tier1/${k}:free`,
+      pricing: { prompt: '0', completion: '0' },
+    }));
+    const seenBatches: (readonly string[])[] = [];
+    let chatCalls = 0;
+
+    const app = makeTestHandler({
+      fetch: async (input, init) => {
+        const url = String(input);
+        if (url === CV_URL) return new Response('', { status: 200 });
+        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: tier1 }));
+        if (url === OPENROUTER_BACKUP_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        chatCalls += 1;
+        const payload = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)) as {
+          models: string[];
+        };
+        seenBatches.push(payload.models);
+        if (chatCalls === 1) {
+          return new Response(
+            sseBody([
+              `data: {"model":"${payload.models[0]}","choices":[{"delta":{"content":""},"finish_reason":"length"}]}\n\n`,
+              'data: [DONE]\n\n',
+            ]),
+            { status: 200, headers: { 'content-type': 'text/event-stream' } },
+          );
+        }
+        return new Response(
+          sseBody([
+            'data: {"model":null,"choices":[{"delta":{"content":"Spoken."},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        );
+      },
+    });
+
+    const sessionId = '550e8400-e29b-41d4-a716-446655440003';
+    try {
+      const r1 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Speak' }], sessionId })),
+      );
+      expect(r1.status).toBe(200);
+      const events1 = parseSseData(await r1.text());
+      const emptyModel = seenBatches[0]?.[0];
+      expect(events1).toEqual([{ type: 'done', model: emptyModel }]);
+
+      await new Promise(resolve => setTimeout(resolve, 25));
+      const r2 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Speak' }], sessionId })),
+      );
+      const events2 = parseSseData(await r2.text());
+      expect(seenBatches[1]).not.toContain(emptyModel);
+      // Absent/null upstream `model` omits the `model` key on `done`.
+      expect(events2.at(-1)).toEqual({ type: 'done' });
+    } finally {
+      await app.cleanup();
+    }
+  });
+
+  it.effect(
+    'retries after attempt-1 connect timeout (11s), cools only batch[0], and expires cooldown after 60s',
+    () =>
+      Effect.gen(function* () {
+        const tier1 = ['a', 'b', 'c', 'd', 'e'].map(k => ({
+          id: `tier1/${k}:free`,
+          pricing: { prompt: '0', completion: '0' },
+        }));
+        const seenBatches: (readonly string[])[] = [];
+        let chatCalls = 0;
+
+        const workerLayer = makeWorkerLayer(
+          { OPENROUTER_API_KEY: SECRET_KEY, ALLOWED_ORIGINS: ORIGIN },
+          {
+            httpClient: FetchHttpClient.layer.pipe(
+              Layer.provide(
+                Layer.succeed(FetchHttpClient.Fetch, async (input, init) => {
+                  const url = String(input);
+                  if (url === CV_URL) return new Response('', { status: 200 });
+                  if (url === OPENROUTER_MODELS_URL) {
+                    return new Response(JSON.stringify({ data: tier1 }));
+                  }
+                  if (url === OPENROUTER_BACKUP_MODELS_URL) {
+                    return new Response(JSON.stringify({ data: [] }));
+                  }
+                  chatCalls += 1;
+                  const payload = JSON.parse(
+                    new TextDecoder().decode(init?.body as Uint8Array),
+                  ) as { models: string[] };
+                  seenBatches.push(payload.models);
+                  if (chatCalls === 1) {
+                    return new Promise((_resolve, reject) => {
+                      init?.signal?.addEventListener('abort', () =>
+                        reject(new DOMException('Aborted', 'AbortError')),
+                      );
+                    });
+                  }
+                  return new Response(
+                    sseBody([
+                      `data: {"model":"${payload.models[0]}","choices":[{"delta":{"content":"Hi."},"finish_reason":"stop"}]}\n\n`,
+                      'data: [DONE]\n\n',
+                    ]),
+                    { status: 200, headers: { 'content-type': 'text/event-stream' } },
+                  );
+                }),
+              ),
+            ),
+            rateLimits: RateLimits.layer({
+              burst: makeLimiter(100),
+              minute: makeLimiter(100),
+            }),
+            edgeCache: EdgeCache.layerMemory,
+          },
+        );
+
+        const sessionId = '550e8400-e29b-41d4-a716-446655440004';
+        yield* Effect.gen(function* () {
+          const diary = yield* Diary;
+          const fiber = yield* Effect.forkChild(
+            diary
+              .reply({ messages: [{ role: 'user', content: 'Hello' }], sessionId })
+              .pipe(Effect.flatMap(stream => Stream.runCollect(stream))),
+          );
+          yield* TestClock.adjust('11 seconds');
+          const events = yield* Fiber.join(fiber);
+          expect(chatCalls).toBe(2);
+          expect([...events].at(-1)).toEqual({ type: 'done', model: seenBatches[1]?.[0] });
+
+          // Let detached cooldown cache write settle.
+          yield* Effect.yieldNow;
+          yield* TestClock.adjust('1 second');
+
+          const timedOutPrimary = seenBatches[0]?.[0];
+          const innocentSecond = seenBatches[0]?.[1];
+          const secondStream = yield* diary.reply({
+            messages: [{ role: 'user', content: 'Again' }],
+            sessionId,
+          });
+          yield* Stream.runDrain(secondStream);
+          expect(seenBatches[2]).not.toContain(timedOutPrimary);
+          expect(seenBatches[2]).toContain(innocentSecond);
+
+          // After the 60s cooldown elapses, the sticky session returns to its original primary.
+          yield* TestClock.adjust('61 seconds');
+          const thirdStream = yield* diary.reply({
+            messages: [{ role: 'user', content: 'Recovered' }],
+            sessionId,
+          });
+          yield* Stream.runDrain(thirdStream);
+          expect(seenBatches[3]).toEqual(seenBatches[0]);
+        }).pipe(Effect.provide(workerLayer));
+      }),
+  );
 });

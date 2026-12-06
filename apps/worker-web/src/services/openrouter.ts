@@ -408,13 +408,18 @@ export class OpenRouter extends Context.Service<
                 checkedSkips: false,
               });
 
-              const logCompleted = (resolvedModel: string | undefined): Effect.Effect<void> =>
+              const logCompleted = (
+                resolvedModel: string | undefined,
+                hasDelta: boolean,
+              ): Effect.Effect<void> =>
                 Effect.logInfo('openrouter stream completed').pipe(
                   Effect.annotateLogs({
-                    model: resolvedModel ?? routeModels[0],
+                    model: resolvedModel ?? 'unknown',
+                    requestedModel: routeModels[0],
                     attempt,
                     retried: attempt > 1,
                     headersMs,
+                    empty: !hasDelta,
                   }),
                 );
 
@@ -425,6 +430,9 @@ export class OpenRouter extends Context.Service<
                   const state = yield* Ref.get(stateRef);
                   const resolvedModel = state.resolvedModel ?? normalized;
                   if (!state.checkedSkips) {
+                    // Only cool exact earlier members of `routeModels`; when `winnerIndex === -1`
+                    // (e.g. `openrouter/free` or a variant slug), fail safe instead of falsely
+                    // cooling a healthy primary.
                     const winnerIndex = routeModels.indexOf(resolvedModel);
                     if (winnerIndex > 0) {
                       recordCooldown(
@@ -451,7 +459,12 @@ export class OpenRouter extends Context.Service<
                         ...current,
                         terminated: 'done' as const,
                       }));
-                      yield* logCompleted(state.resolvedModel);
+                      // Cool down clean zero-delta completions (e.g. reasoning exhaustion) so a
+                      // sticky session rotates off the model on tap-to-retry.
+                      if (!state.hasDelta) {
+                        recordCooldown(preDeltaCulprit(state.resolvedModel, routeModels));
+                      }
+                      yield* logCompleted(state.resolvedModel, state.hasDelta);
                       return [doneEvent(state.resolvedModel)] as readonly ChatStreamEvent[];
                     }
 
@@ -539,7 +552,10 @@ export class OpenRouter extends Context.Service<
                   const state = yield* Ref.get(stateRef);
                   if (state.terminated !== 'none') return Stream.empty;
                   if (state.hasFinishReason) {
-                    yield* logCompleted(state.resolvedModel);
+                    if (!state.hasDelta) {
+                      recordCooldown(preDeltaCulprit(state.resolvedModel, routeModels));
+                    }
+                    yield* logCompleted(state.resolvedModel, state.hasDelta);
                     return Stream.succeed<ChatStreamEvent>(doneEvent(state.resolvedModel));
                   }
                   if (!state.hasDelta) {
