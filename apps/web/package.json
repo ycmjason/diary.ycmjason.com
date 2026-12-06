@@ -10,6 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "check": "tsc -b && pnpm run check:effect",
     "check:effect": "effect-tsgo diagnostics --project tsconfig.app.json --format text"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "zustand": "catalog:"
   },
   "devDependencies": {
+    "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
@@ -31,6 +33,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "tailwindcss": "catalog:",
+    "typescript": "catalog:ts7",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

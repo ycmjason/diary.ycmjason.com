@@ -52,11 +52,9 @@ pnpm 12 monorepo on Node 26, strict TypeScript 7, Biome, `repojj`, Vitest 5, and
   `@cloudflare/vite-plugin`), serving the assembled SPA assets, `_headers`, `GET /api/health`, and
   `POST /api/chat`.
 
-CI gates run in [ci.yml](.github/workflows/ci.yml); production deploys run via Cloudflare Workers
-Builds on pushes to `main` (with public `VITE_POSTHOG_KEY` and `VITE_POSTHOG_HOST` build vars).
-Runtime secrets (`OPENROUTER_API_KEY`) live in baymutt (`ycmjason/diary.ycmjason.com/production`)
-and are loaded via `varlock` ([.env.schema](apps/worker-web/.env.schema)); manual `run deploy` maps
-baymutt's `POSTHOG_KEY` and `POSTHOG_HOST` into `VITE_POSTHOG_*` before building `@diary/web`.
+CI gates run in [ci.yml](.github/workflows/ci.yml). The Worker's only secret is
+`OPENROUTER_API_KEY`, held as a Cloudflare Worker secret and never committed
+([.env.example](apps/worker-web/.env.example) lists it).
 
 ## Running locally
 
@@ -66,7 +64,8 @@ Node 26, pnpm 12.
 pnpm install
 ```
 
-Add `apps/worker-web/.dev.vars`:
+Copy [apps/worker-web/.env.example](apps/worker-web/.env.example) to `apps/worker-web/.dev.vars`
+(git ignores it) and fill in your OpenRouter key:
 
 ```sh
 OPENROUTER_API_KEY=
@@ -96,11 +95,27 @@ pnpm dev:web
 | `pnpm check:fix`                             | Autofix Biome lint and formatting issues                                                      |
 | `pnpm typecheck`                             | Typecheck the composite TypeScript project graph (`tsc -b`)                                   |
 | `pnpm repojj:check`                          | Check monorepo structure hygiene (`type: "module"`, composite tsconfigs, references)          |
-| `pnpm -F @diary/worker-web run secrets:push` | Push `OPENROUTER_API_KEY` from baymutt via `varlock` and `cf`                                 |
-| `pnpm -F @diary/worker-web run deploy`       | Manual fallback build + deploy with secrets via `varlock` and `cf`                            |
 
-Design, product, and agent notes: [DESIGN.md](DESIGN.md), [PRODUCT.md](PRODUCT.md),
-[AGENTS.md](AGENTS.md).
+## Deploying your own
+
+The Worker is configured in [cloudflare.config.ts](apps/worker-web/cloudflare.config.ts) for the
+`cf` CLI: name `ycmjason-diary-web`, custom domain `diary.ycmjason.com` in `production` mode. Change
+`WORKER_NAME` and `PRODUCTION_DOMAIN` there for your own deployment.
+
+1. Sign in with `pnpm -F @diary/worker-web exec cf auth login`, or export `CLOUDFLARE_API_TOKEN`.
+   Set `CLOUDFLARE_ACCOUNT_ID` when the login can reach more than one account.
+2. Build: `pnpm build` (optionally with `VITE_POSTHOG_KEY` and `VITE_POSTHOG_HOST` for analytics).
+3. Deploy with the key as a Worker secret, from a JSON file outside the repository
+   (`{"OPENROUTER_API_KEY": "..."}`):
+
+   ```sh
+   pnpm -F @diary/worker-web exec cf deploy --mode production --prebuilt --secrets-file <secrets.json>
+   ```
+
+Later deploys can run from Cloudflare Workers Builds on pushes to `main`, with build command
+`pnpm build`, deploy command `pnpm -F @diary/worker-web exec cf deploy --mode production --prebuilt`
+and build variable `NODE_VERSION=26`; a deploy without `--secrets-file` keeps the Worker's
+existing secrets.
 
 ## Author
 

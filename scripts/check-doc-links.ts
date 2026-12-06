@@ -1,8 +1,11 @@
 /**
- * Verifies every relative markdown link in a tracked `.md` file points at a tracked path.
- * Reads content from the git index so pre-commit and fresh CI checkouts get the same verdict.
+ * Verifies every relative markdown link in a tracked `.md` file under this project (the parent of
+ * `scripts/`) points at a tracked path. Reads content from the git index so pre-commit and fresh
+ * CI checkouts get the same verdict, whether the project is a repository of its own or a
+ * directory inside a larger one.
  */
 import { execFile as execFileCallback, execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -12,11 +15,25 @@ const MARKDOWN_LINK = /\[[^\]]*\]\(\s*(<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))+)/g;
 const FENCED_CODE_BLOCK = /^[ \t]*(`{3,}|~{3,})[\s\S]*?^[ \t]*\1/gm;
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const INLINE_CODE = /(`+)[^`\n]*\1/g;
-const UNCHECKED_DIRS = ['/archive/', '/.claude/', '/.agents/', '/.impeccable/'];
+// Archived notes, and tool state kept in dot-directories, may point at files that are gone.
+const isUnchecked = (file: string): boolean =>
+  file
+    .split('/')
+    .some((segment, index, all) =>
+      index < all.length - 1 ? segment === 'archive' || segment.startsWith('.') : false,
+    );
 
+// This project's root (the parent of `scripts/`), whether it is a repository of its own or a
+// directory inside a larger one. Git runs from the repository root with a pathspec for the project:
+// a git hook exports GIT_DIR, under which git would take any other working directory for the root.
+const PROJECT_ROOT = realpathSync(resolve(import.meta.dirname, '..'));
+const { GIT_DIR: _gitDir, GIT_WORK_TREE: _gitWorkTree, ...discoveryEnv } = process.env;
 const REPO_ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+  cwd: PROJECT_ROOT,
+  env: discoveryEnv,
   encoding: 'utf8',
 }).trim();
+const PROJECT_PATH = relative(REPO_ROOT, PROJECT_ROOT) || '.';
 
 const git = (...args: string[]): string =>
   execFileSync('git', args, {
@@ -79,10 +96,10 @@ const readFromIndex = async (file: string): Promise<string> => {
 };
 
 if (import.meta.main) {
-  const markdownFiles = git('ls-files', '-z', '*.md')
+  const markdownFiles = git('ls-files', '-z', '--', `${PROJECT_PATH}/*.md`)
     .split('\0')
     .filter(Boolean)
-    .filter(file => !UNCHECKED_DIRS.some(dir => `/${file}`.includes(dir)));
+    .filter(file => !isUnchecked(file));
 
   const tracked = trackedPaths();
   const links = (

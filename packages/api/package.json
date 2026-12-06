@@ -10,13 +10,16 @@
   },
   "scripts": {
     "test": "vitest run --passWithNoTests",
+    "check": "tsc -b && pnpm run check:effect",
     "check:effect": "effect-tsgo diagnostics --project tsconfig.json --format text"
   },
   "dependencies": {
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
+    "typescript": "catalog:ts7",
     "vitest": "catalog:"
   }
 }

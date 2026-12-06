@@ -3,11 +3,24 @@
  * before any application module evaluates (Safari lacks native Temporal).
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
 
 const POLYFILL = 'temporal-polyfill/global';
 const FROM_CLAUSE = /^(?:import|export)\s+([^'";]+?)\s*from\s*'([^']+)'/gm;
 const SIDE_EFFECT = /^import\s*'([^']+)'/gm;
+
+// This project's root (the parent of `scripts/`), whether it is a repository of its own or a
+// directory inside a larger one. Git runs from the repository root with a pathspec for the project:
+// a git hook exports GIT_DIR, under which git would take any other working directory for the root.
+const PROJECT_ROOT = realpathSync(resolve(import.meta.dirname, '..'));
+const { GIT_DIR: _gitDir, GIT_WORK_TREE: _gitWorkTree, ...discoveryEnv } = process.env;
+const REPO_ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+  cwd: PROJECT_ROOT,
+  env: discoveryEnv,
+  encoding: 'utf8',
+}).trim();
+const PROJECT_PATH = relative(REPO_ROOT, PROJECT_ROOT) || '.';
 
 const blank = (match: string): string => '\n'.repeat(match.split('\n').length - 1);
 
@@ -35,13 +48,17 @@ const staticImportsOf = (source: string): { line: number; spec: string }[] => {
 };
 
 if (import.meta.main) {
-  const entries = execFileSync('git', ['ls-files', '-z', '*/src/main.tsx'], { encoding: 'utf8' })
+  const read = (file: string): string => readFileSync(resolve(REPO_ROOT, file), 'utf8');
+  const entries = execFileSync('git', ['ls-files', '-z', '--', `${PROJECT_PATH}/*/src/main.tsx`], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  })
     .split('\0')
     .filter(Boolean)
-    .filter(file => readFileSync(file, 'utf8').includes(POLYFILL));
+    .filter(file => read(file).includes(POLYFILL));
 
   const violations = entries.flatMap(file =>
-    staticImportsOf(readFileSync(file, 'utf8')).map(({ line, spec }) => ({ file, line, spec })),
+    staticImportsOf(read(file)).map(({ line, spec }) => ({ file, line, spec })),
   );
 
   if (violations.length > 0) {

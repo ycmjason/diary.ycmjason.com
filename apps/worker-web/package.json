@@ -11,9 +11,8 @@
     "build": "pnpm run assemble && cf build --mode production",
     "build:bootstrap": "pnpm run assemble && cf build --mode bootstrap",
     "cf:types": "cf workers types",
-    "deploy": "varlock run --include-internal -- node scripts/deploy.ts",
-    "secrets:push": "varlock run --include-internal -- node scripts/push-secrets.ts",
     "test": "vitest run",
+    "check": "tsc -b && pnpm run check:effect",
     "check:effect": "effect-tsgo diagnostics --project tsconfig.worker.json --format text"
   },
   "dependencies": {
@@ -22,13 +21,14 @@
     "temporal-polyfill": "catalog:"
   },
   "devDependencies": {
-    "@baymutt/varlock-plugin": "catalog:",
     "@cloudflare/vite-plugin": "catalog:",
     "@cloudflare/workers-types": "catalog:",
+    "@diary/web": "workspace:*",
+    "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "cf": "catalog:",
-    "varlock": "catalog:",
+    "typescript": "catalog:ts7",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

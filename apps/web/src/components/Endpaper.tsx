@@ -5,6 +5,7 @@ import { CloseDiary } from './CloseDiary';
 const LINKS = [
   { label: 'Github', href: 'https://github.com/ycmjason/diary.ycmjason.com' },
   { label: 'Homepage', href: 'https://ycmjason.com/' },
+  { label: 'Hire him', href: 'https://goblet.ycmjason.com/' },
 ];
 
 const TITLE = "YCMJason's Diary";
@@ -20,7 +21,7 @@ export const pageDate = Temporal.Now.plainDateISO().toLocaleString('en-GB', {
 
 /**
  * The inside of the front cover: a printed label pasted on in 1943, and at the foot of
- * the paste-down, two pencilled addresses.
+ * the paste-down, three pencilled addresses.
  */
 export const Endpaper = (): ReactNode => (
   <div className="flex h-full flex-col p-[8%]">
@@ -80,14 +81,14 @@ export const PageHead = ({ className }: { className?: string }): ReactNode => (
         from roughly 12px to 43px without moving the printed baseline. The way out sits
         up here with the rest of the book's own matter — at the foot of the page it
         shared an edge with the mode toggle, and the soft keyboard covers that row. */}
-    <div className="mt-0.5 -mb-3.5 flex items-center gap-6">
+    <div className="mt-0.5 -mb-3.5 flex flex-wrap items-center gap-x-3 min-[360px]:gap-x-5 sm:gap-x-6">
       {LINKS.map(({ label, href }) => (
         <a
           key={href}
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="py-3.5 text-[0.62rem] text-ink-faded uppercase tracking-[0.16em] underline decoration-ink/25 underline-offset-4"
+          className="whitespace-nowrap py-3.5 text-[0.62rem] text-ink-faded uppercase tracking-[0.16em] underline decoration-ink/25 underline-offset-4"
         >
           {label}
         </a>

@@ -1,7 +1,10 @@
 import { bindings, defineConfig } from 'cf/config';
 
-/** Personal Cloudflare account (`Jaosn Yu (Personal)` — never Fishball Ltd). */
-export const PERSONAL_ACCOUNT_ID = 'f14805605564f75d06b7ac4e0ff53b70';
+/**
+ * The Cloudflare account to deploy to. Unset, `cf` uses the account its login or API token can
+ * reach; `cf build` needs none.
+ */
+const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
 export const WORKER_NAME = 'ycmjason-diary-web';
 export const PRODUCTION_DOMAIN = 'diary.ycmjason.com';
 
@@ -17,7 +20,7 @@ export default defineConfig(({ mode }) => {
   const isBootstrap = mode === 'bootstrap';
 
   return {
-    accountId: PERSONAL_ACCOUNT_ID,
+    ...(accountId ? { accountId } : {}),
     worker: {
       name: WORKER_NAME,
       entrypoint: './src/index.ts',

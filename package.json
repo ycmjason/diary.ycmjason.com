@@ -7,7 +7,6 @@
     "node": ">=26"
   },
   "scripts": {
-    "prepare": "lefthook install",
     "dev:web": "pnpm -F @diary/web dev",
     "dev:worker": "pnpm -F @diary/worker-web dev",
     "build": "pnpm -F @diary/worker-web build",
@@ -26,9 +25,8 @@
     "@biomejs/biome": "catalog:",
     "@effect/tsgo": "catalog:",
     "@types/node": "catalog:",
-    "lefthook": "catalog:",
     "repojj": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "catalog:ts7",
     "vitest": "catalog:"
   }
 }
