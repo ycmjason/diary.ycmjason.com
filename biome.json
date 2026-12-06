@@ -1,45 +1,111 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.7/schema.json",
-  "files": {
-    "includes": ["**", "!**/dist", "!**/*.svg"]
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
   },
-  "assist": { "actions": { "source": { "organizeImports": "on" } } },
-  "css": { "parser": { "tailwindDirectives": true } },
+  "files": {
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/public-assets",
+      "!**/.cloudflare",
+      "!**/.wrangler",
+      "!**/*.svg",
+      "!**/*.md"
+    ]
+  },
+  "plugins": ["./biome-plugins/multiline-if-braces.grit", "./biome-plugins/no-date.grit"],
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
-      "nursery": {
-        "useSortedClasses": "error"
-      },
-      "suspicious": {
-        "noExplicitAny": "off",
-        "noArrayIndexKey": "off",
-        "noConfusingVoidType": "off",
-        "noConsole": { "level": "warn", "options": { "allow": ["log"] } }
-      },
       "correctness": {
-        "noUnusedImports": "error",
+        "noUnusedImports": {
+          "level": "error",
+          "fix": "safe"
+        },
         "useExhaustiveDependencies": {
           "level": "error",
           "options": {
             "hooks": [
-              {
-                "name": "useStableCallback",
-                "stableResult": true
-              },
-              {
-                "name": "useLatestRef",
-                "stableResult": true
-              }
+              { "name": "useStableCallback", "stableResult": true },
+              { "name": "useLatestRef", "stableResult": true }
             ]
           }
         }
+      },
+      "suspicious": {
+        "noArrayIndexKey": "off",
+        "noExplicitAny": "error",
+        "noConsole": "error",
+        "noDuplicateCustomProperties": "off"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "effect": "Deep-import one Effect module (e.g. effect/Effect, effect/http/HttpClient): barrels defeat tree-shaking.",
+              "effect/testing": "Deep-import one Effect module instead of the barrel.",
+              "effect/ai": "Deep-import one Effect module instead of the barrel.",
+              "effect/cli": "Deep-import one Effect module instead of the barrel.",
+              "effect/cluster": "Deep-import one Effect module instead of the barrel.",
+              "effect/devtools": "Deep-import one Effect module instead of the barrel.",
+              "effect/encoding": "Deep-import one Effect module instead of the barrel.",
+              "effect/eventlog": "Deep-import one Effect module instead of the barrel.",
+              "effect/http": "Deep-import one Effect module instead of the barrel.",
+              "effect/http-api": "Deep-import one Effect module instead of the barrel.",
+              "effect/net": "Deep-import one Effect module instead of the barrel.",
+              "effect/observability": "Deep-import one Effect module instead of the barrel.",
+              "effect/persistence": "Deep-import one Effect module instead of the barrel.",
+              "effect/process": "Deep-import one Effect module instead of the barrel.",
+              "effect/reactivity": "Deep-import one Effect module instead of the barrel.",
+              "effect/rpc": "Deep-import one Effect module instead of the barrel.",
+              "effect/schema": "Deep-import one Effect module instead of the barrel.",
+              "effect/socket": "Deep-import one Effect module instead of the barrel.",
+              "effect/sql": "Deep-import one Effect module instead of the barrel.",
+              "effect/workflow": "Deep-import one Effect module instead of the barrel.",
+              "effect/workers": "Deep-import one Effect module instead of the barrel."
+            }
+          }
+        },
+        "noParameterAssign": "off",
+        "noNonNullAssertion": "error",
+        "noNestedTernary": "error",
+        "noUnusedTemplateLiteral": "off",
+        "useDefaultParameterLast": "off",
+        "useConst": "off",
+        "useEnumInitializers": "off",
+        "useTemplate": "off",
+        "useSelfClosingElements": "off"
+      },
+      "complexity": {
+        "noForEach": "off",
+        "noBannedTypes": "off",
+        "useLiteralKeys": "off",
+        "useSimplifiedLogicExpression": "off",
+        "useOptionalChain": "off",
+        "noArguments": "off"
+      },
+      "nursery": {
+        "noFloatingPromises": "error"
       }
     }
   },
   "formatter": {
     "enabled": true,
+    "formatWithErrors": false,
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 100
@@ -52,11 +118,30 @@
       "quoteStyle": "single"
     }
   },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "overrides": [
     {
-      "includes": ["**/package.json"],
-      "formatter": {
-        "lineWidth": 1
+      "includes": ["**/scripts/**/*.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.test.ts", "**/*.test.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "off"
+          }
+        }
       }
     }
   ]

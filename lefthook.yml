@@ -1,0 +1,17 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: repojj
+      run: pnpm repojj:check
+    - name: biome
+      run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
+      glob: "*.{js,jsx,ts,tsx,cts,mts,json,jsonc,css}"
+      stage_fixed: true
+    - name: typecheck
+      run: pnpm typecheck
+    - name: doc-links
+      run: pnpm check:docs
+      glob: "*.md"
+    - name: web-entry
+      run: pnpm check:web-entry
+      glob: "apps/web/src/main.tsx"
