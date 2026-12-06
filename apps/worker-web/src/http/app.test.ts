@@ -14,7 +14,7 @@ import * as TestClock from 'effect/testing/TestClock';
 import { makeWorkerLayer } from '../layer';
 import { EdgeCache } from '../platform/cache';
 import { type RateLimitBinding, RateLimits } from '../platform/rate-limits';
-import { CV_URL, Diary } from '../services/diary';
+import { CV_URL, Diary, FISHBALL_APP_URL, FISHBALL_LTD_URL } from '../services/diary';
 import {
   OPENROUTER_BACKUP_MODELS_URL,
   OPENROUTER_CHAT_URL,
@@ -26,6 +26,11 @@ import { HttpApp } from './app';
 const SECRET_KEY = 'sk-or-v1-test-sentinel-do-not-leak';
 const ORIGIN = 'https://diary.ycmjason.com';
 const encoder = new TextEncoder();
+
+const isFishballUrl = (url: string): boolean =>
+  url === FISHBALL_APP_URL || url === FISHBALL_LTD_URL;
+
+const isGroundingUrl = (url: string): boolean => url === CV_URL || isFishballUrl(url);
 
 const makeLimiter = (limit: number): RateLimitBinding => {
   const counts = new Map<string, number>();
@@ -180,6 +185,7 @@ describe('Worker HttpApp', () => {
       fetch: async input => {
         const url = String(input);
         if (url === CV_URL) return new Response('CV text', { status: 200 });
+        if (isFishballUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
           return new Response(JSON.stringify({ data: [] }));
         }
@@ -298,6 +304,7 @@ describe('Worker HttpApp', () => {
           cvFetches += 1;
           return new Response('Senior TypeScript engineer', { status: 200 });
         }
+        if (isFishballUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL) {
           modelFetches += 1;
           return new Response(
@@ -415,7 +422,7 @@ describe('Worker HttpApp', () => {
       fetch: async input => {
         const url = String(input);
         if (
-          url === CV_URL ||
+          isGroundingUrl(url) ||
           url === OPENROUTER_MODELS_URL ||
           url === OPENROUTER_BACKUP_MODELS_URL
         ) {
@@ -449,7 +456,7 @@ describe('Worker HttpApp', () => {
       logs,
       fetch: async input => {
         const url = String(input);
-        if (url === CV_URL) return new Response('', { status: 200 });
+        if (isGroundingUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
           return new Response(JSON.stringify({ data: [] }));
         }
@@ -493,7 +500,7 @@ describe('Worker HttpApp', () => {
       omitApiKey: true,
       fetch: async input => {
         const url = String(input);
-        if (url === CV_URL) return new Response('', { status: 200 });
+        if (isGroundingUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
           return new Response(JSON.stringify({ data: [] }));
         }
@@ -532,7 +539,7 @@ describe('Worker HttpApp', () => {
       const app = makeTestHandler({
         fetch: async input => {
           const url = String(input);
-          if (url === CV_URL) return new Response('', { status: 200 });
+          if (isGroundingUrl(url)) return new Response('', { status: 200 });
           if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
           return new Response(sseBody(chunks), {
             status: 200,
@@ -569,7 +576,7 @@ describe('Worker HttpApp', () => {
     const app = makeTestHandler({
       fetch: async (input, init) => {
         const url = String(input);
-        if (url === CV_URL) return new Response('', { status: 200 });
+        if (isGroundingUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
           return new Response(JSON.stringify({ data: [] }));
         }
@@ -610,7 +617,7 @@ describe('Worker HttpApp', () => {
       logs,
       fetch: async input => {
         const url = String(input);
-        if (url === CV_URL) return new Response('', { status: 200 });
+        if (isGroundingUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
           return new Response(JSON.stringify({ data: [] }));
         }
@@ -774,6 +781,7 @@ describe('Worker HttpApp', () => {
       fetch: async (input, init) => {
         const url = String(input);
         if (url === CV_URL) return new Response('CV', { status: 200 });
+        if (isFishballUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL) {
           return new Response(JSON.stringify({ data: tier1 }), {
             status: 200,
@@ -861,7 +869,7 @@ describe('Worker HttpApp', () => {
     const app = makeTestHandler({
       fetch: async (input, init) => {
         const url = String(input);
-        if (url === CV_URL) return new Response('', { status: 200 });
+        if (isGroundingUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: tier1 }));
         if (url === OPENROUTER_BACKUP_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
         chatCalls += 1;
@@ -904,7 +912,7 @@ describe('Worker HttpApp', () => {
     const app = makeTestHandler({
       fetch: async (input, init) => {
         const url = String(input);
-        if (url === CV_URL) return new Response('', { status: 200 });
+        if (isGroundingUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: tier1 }));
         if (url === OPENROUTER_BACKUP_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
         chatCalls += 1;
@@ -990,7 +998,7 @@ describe('Worker HttpApp', () => {
     const app = makeTestHandler({
       fetch: async (input, init) => {
         const url = String(input);
-        if (url === CV_URL) return new Response('', { status: 200 });
+        if (isGroundingUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL) {
           tier1Calls += 1;
           if (tier1Calls === 1) return new Response('down', { status: 502 });
@@ -1055,7 +1063,7 @@ describe('Worker HttpApp', () => {
     const app = makeTestHandler({
       fetch: async (input, init) => {
         const url = String(input);
-        if (url === CV_URL) return new Response('', { status: 200 });
+        if (isGroundingUrl(url)) return new Response('', { status: 200 });
         if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: tier1 }));
         if (url === OPENROUTER_BACKUP_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
         chatCalls += 1;
@@ -1123,7 +1131,7 @@ describe('Worker HttpApp', () => {
               Layer.provide(
                 Layer.succeed(FetchHttpClient.Fetch, async (input, init) => {
                   const url = String(input);
-                  if (url === CV_URL) return new Response('', { status: 200 });
+                  if (isGroundingUrl(url)) return new Response('', { status: 200 });
                   if (url === OPENROUTER_MODELS_URL) {
                     return new Response(JSON.stringify({ data: tier1 }));
                   }
@@ -1198,4 +1206,84 @@ describe('Worker HttpApp', () => {
         }).pipe(Effect.provide(workerLayer));
       }),
   );
+
+  it('grounds prompts with hourly-cached fishball.app HTML (stripped) and fishball.ltd Markdown, retrying failed sites', async () => {
+    let appFetches = 0;
+    let ltdFetches = 0;
+    const seenAccepts: Record<string, string | null> = {};
+    const seenSystemMessages: string[][] = [];
+
+    const app = makeTestHandler({
+      fetch: async (input, init) => {
+        const url = String(input);
+        const headers = new Headers(init?.headers);
+        if (url === CV_URL) return new Response('CV body', { status: 200 });
+        if (url === FISHBALL_APP_URL) {
+          appFetches += 1;
+          seenAccepts.app = headers.get('accept');
+          return new Response(
+            '<html><head><title>Skip</title></head><body><script>bad()</script><h1>TaskShuffle</h1><p>One task at a time.</p></body></html>',
+            { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
+          );
+        }
+        if (url === FISHBALL_LTD_URL) {
+          ltdFetches += 1;
+          seenAccepts.ltd = headers.get('accept');
+          if (ltdFetches === 1) return new Response('temporary error', { status: 502 });
+          return new Response('# Fishball Ltd\n\nA company of one guy.', {
+            status: 200,
+            headers: { 'content-type': 'text/markdown; charset=utf-8' },
+          });
+        }
+        if (url === OPENROUTER_MODELS_URL || url === OPENROUTER_BACKUP_MODELS_URL) {
+          return new Response(JSON.stringify({ data: [] }));
+        }
+        const payload = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)) as {
+          messages: { role: string; content: string }[];
+        };
+        seenSystemMessages.push(
+          payload.messages.filter(m => m.role === 'system').map(m => m.content),
+        );
+        return new Response(
+          sseBody([
+            'data: {"choices":[{"delta":{"content":"Yes, TaskShuffle is mine."},"finish_reason":"stop"}]}\n\n',
+            'data: [DONE]\n\n',
+          ]),
+          { status: 200, headers: { 'content-type': 'text/event-stream' } },
+        );
+      },
+    });
+
+    try {
+      const r1 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'TaskShuffle?' }] })),
+      );
+      expect(r1.status).toBe(200);
+      await r1.text();
+
+      expect(seenAccepts.app).toBe('text/markdown, text/html;q=0.9');
+      expect(seenAccepts.ltd).toBe('text/markdown, text/html;q=0.9');
+      const firstSystem = seenSystemMessages[0] ?? [];
+      expect(firstSystem.some(m => m.includes('TaskShuffle\nOne task at a time.'))).toBe(true);
+      expect(firstSystem.some(m => m.includes('bad()') || m.includes('Skip'))).toBe(false);
+      expect(firstSystem.some(m => m.includes('Fishball Ltd (fishball.ltd)'))).toBe(false);
+
+      // Let detached cache writes finish: `fishball.app` hits cache, failed `fishball.ltd` retries.
+      await new Promise(resolve => setTimeout(resolve, 25));
+      const r2 = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Fishball Ltd?' }] })),
+      );
+      expect(r2.status).toBe(200);
+      await r2.text();
+
+      expect(appFetches).toBe(1);
+      expect(ltdFetches).toBe(2);
+      const secondSystem = seenSystemMessages[1] ?? [];
+      expect(secondSystem.some(m => m.includes('# Fishball Ltd\n\nA company of one guy.'))).toBe(
+        true,
+      );
+    } finally {
+      await app.cleanup();
+    }
+  });
 });
