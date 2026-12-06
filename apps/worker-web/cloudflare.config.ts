@@ -28,8 +28,10 @@ export default defineConfig(({ mode }) => {
         notFoundHandling: 'single-page-application',
         runWorkerFirst: ['/api/*'],
       },
-      // Production attaches the custom domain; bootstrap omits it so staging deploys while a PR
-      // is open do not override the existing GitHub Pages DNS record before merge.
+      // Production attaches the custom domain; `bootstrap` is strictly for initial pre-cutover
+      // provisioning so the first Worker upload does not override the GitHub Pages DNS record.
+      // Do not use `bootstrap` for post-cutover staging: `cf` keeps existing custom domains when
+      // `domains` is omitted, so it still updates live `ycmjason-diary-web` traffic.
       ...(isProduction ? { domains: [PRODUCTION_DOMAIN] } : {}),
       workersDev: false,
       previewUrls: false,

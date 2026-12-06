@@ -247,7 +247,12 @@ export const buildChatTurn = (
   const current: ChatMessage = { role: 'user', content: prompt };
   if (encodedRequestBytes([current]) > MAX_REQUEST_BYTES) return undefined;
 
-  const prior = history.slice(-MAX_HISTORY_MESSAGES);
+  // Normalize prior entries so a verbose model reply (>MAX_MESSAGE_CHARS) can never fail schema
+  // validation and lock out later turns in the same visit.
+  const prior = history.slice(-MAX_HISTORY_MESSAGES).flatMap(message => {
+    const content = message.content.trim().slice(0, MAX_MESSAGE_CHARS).trim();
+    return content.length === 0 ? [] : [{ role: message.role, content }];
+  });
   const fits = (candidate: readonly ChatMessage[]): boolean =>
     candidate.length <= MAX_REQUEST_MESSAGES &&
     totalChars(candidate) <= MAX_TOTAL_CHARS &&

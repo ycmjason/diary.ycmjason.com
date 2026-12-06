@@ -15,7 +15,7 @@ import { Diary } from './services/diary';
 import { OpenRouter } from './services/openrouter';
 
 export type WorkerConfigEnv = {
-  readonly OPENROUTER_API_KEY: string;
+  readonly OPENROUTER_API_KEY?: string | undefined;
   readonly ALLOWED_ORIGINS: string;
 };
 

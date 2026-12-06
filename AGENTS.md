@@ -49,7 +49,10 @@ and [DESIGN.md](DESIGN.md).
     needs no `BAYMUTT_KEY`.
   - Push or rotate `OPENROUTER_API_KEY` explicitly with
     `pnpm -F @diary/worker-web run secrets:push`.
-  - Use `--mode bootstrap` for staging deploys that must not attach `diary.ycmjason.com`.
+  - Use `--mode bootstrap` **only for initial pre-cutover provisioning** (omits `domains` so the
+    first upload does not replace the GitHub Pages DNS record). Once `diary.ycmjason.com` is
+    attached, `cf` keeps existing custom domains even when `domains` is omitted, so `bootstrap` is
+    not an isolated post-cutover staging mode.
 
 ## Gates
 

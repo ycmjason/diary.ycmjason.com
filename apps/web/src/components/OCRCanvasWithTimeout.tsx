@@ -22,12 +22,12 @@ export const OCRCanvasWithTimeout = ({
 }: {
   timeout: number;
   onRecognize: (request: HandwritingRequest) => Promise<string | undefined>;
-  onRecognized: (e: { text: string }) => void;
-  onRecognizeFailed: () => void;
+  onRecognized: (e: { text: string; requestId: number | undefined }) => void;
+  onRecognizeFailed: (e: { requestId: number | undefined }) => void;
   /** fires when the page goes from blank to written on, and back */
   onInkChange?: (hasInk: boolean) => void;
-  /** the ink is gone but the words are not read yet */
-  onPageDrunk?: () => void;
+  /** the ink is gone but the words are not read yet; returns the turn token guarding submission */
+  onPageDrunk?: () => number | undefined;
   readonly?: boolean;
 } & HTMLAttributes<HTMLCanvasElement>) => {
   const pendingRef = useRef<{ timer: number; abort: AbortController } | null>(null);
@@ -95,13 +95,13 @@ export const OCRCanvasWithTimeout = ({
           pendingRef.current = null;
           canvasController.clear();
           onInkChange?.(false);
-          onPageDrunk?.();
+          const requestId = onPageDrunk?.();
 
           const text = await recognition;
           if (text === undefined) {
-            onRecognizeFailed();
+            onRecognizeFailed({ requestId });
           } else {
-            onRecognized({ text });
+            onRecognized({ text, requestId });
           }
         }, timeout);
 

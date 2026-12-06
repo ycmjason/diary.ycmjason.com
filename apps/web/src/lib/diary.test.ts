@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@diary/api';
+import { type ChatMessage, MAX_MESSAGE_CHARS } from '@diary/api';
 import { describe, expect, it } from '@effect/vitest';
 import * as Deferred from 'effect/Deferred';
 import * as Effect from 'effect/Effect';
@@ -7,7 +7,15 @@ import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as HttpClient from 'effect/http/HttpClient';
 import * as Layer from 'effect/Layer';
 import * as TestClock from 'effect/testing/TestClock';
-import { closeDiary, getHistory, openDiary, resetDiaryStore, useAppStore } from '../store/AppStore';
+import {
+  beginReading,
+  closeDiary,
+  getHistory,
+  isActiveRequest,
+  openDiary,
+  resetDiaryStore,
+  useAppStore,
+} from '../store/AppStore';
 import { DiaryClient, EMPTY_REPLY_ERROR, RATE_LIMITED_ERROR, UPSTREAM_ERROR } from './diary';
 import { runDiaryTurn } from './runtime';
 
@@ -185,6 +193,53 @@ describe('DiaryClient & runDiaryTurn', () => {
       expect(getHistory()).toHaveLength(0);
     }),
   );
+
+  it.effect('truncates replies over MAX_MESSAGE_CHARS in history so follow-up turns succeed', () =>
+    Effect.gen(function* () {
+      resetDiaryStore();
+      openDiary();
+      const longReply = 'w'.repeat(MAX_MESSAGE_CHARS + 160);
+      const seenPayloads: ChatMessage[][] = [];
+
+      const layer = layerFromFetch(async (_input, init) => {
+        const parsed = JSON.parse(new TextDecoder().decode(init?.body as Uint8Array)) as {
+          messages: ChatMessage[];
+        };
+        seenPayloads.push(parsed.messages);
+        const reply = seenPayloads.length === 1 ? longReply : 'Still here.';
+        return sseResponse([
+          `data: ${JSON.stringify({ type: 'delta', delta: reply })}\n\n`,
+          `data: ${JSON.stringify({ type: 'done' })}\n\n`,
+        ]);
+      });
+
+      const first = yield* runDiaryTurn('Write a lot.').pipe(Effect.provide(layer));
+      expect(first.error).toBeUndefined();
+      expect(first.response).toBe(longReply);
+      expect(getHistory()[1]?.content).toHaveLength(MAX_MESSAGE_CHARS);
+
+      const second = yield* runDiaryTurn('Follow up?').pipe(Effect.provide(layer));
+      expect(second.error).toBeUndefined();
+      expect(second.response).toBe('Still here.');
+      expect(seenPayloads).toHaveLength(2);
+      expect(seenPayloads[1]?.[1]?.content).toHaveLength(MAX_MESSAGE_CHARS);
+    }),
+  );
+
+  it('invalidates prior reading tokens when the diary closes before recognition settles', () => {
+    resetDiaryStore();
+    openDiary();
+    const firstToken = beginReading();
+    expect(isActiveRequest(firstToken)).toBe(true);
+
+    closeDiary();
+    expect(isActiveRequest(firstToken)).toBe(false);
+
+    openDiary();
+    const secondToken = beginReading();
+    expect(isActiveRequest(firstToken)).toBe(false);
+    expect(isActiveRequest(secondToken)).toBe(true);
+  });
 
   it.effect('ignores late deltas and completion after closing the diary mid-reply', () =>
     Effect.gen(function* () {

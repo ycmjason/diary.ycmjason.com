@@ -114,6 +114,24 @@ describe('@diary/api', () => {
     ).toBeLessThanOrEqual(MAX_REQUEST_BYTES);
   });
 
+  it.effect('normalizes overlong prior history messages to pass ChatRequestSchema', () =>
+    Effect.gen(function* () {
+      const longReply = `${'a'.repeat(MAX_MESSAGE_CHARS - 5)}     ${'b'.repeat(160)}`;
+      const turn = buildChatTurn(
+        [
+          { role: 'user', content: 'Tell me everything.' },
+          { role: 'assistant', content: longReply },
+        ],
+        'What next?',
+      );
+      expect(turn).toBeDefined();
+      const decoded = yield* Schema.decodeUnknownEffect(ChatRequestSchema)({ messages: turn });
+      expect(decoded.messages).toHaveLength(3);
+      expect(decoded.messages[1]?.content).toBe('a'.repeat(MAX_MESSAGE_CHARS - 5));
+      expect(decoded.messages[2]).toEqual({ role: 'user', content: 'What next?' });
+    }),
+  );
+
   it('rejects empty or oversized current prompts in buildChatTurn', () => {
     expect(buildChatTurn([], '   ')).toBeUndefined();
     expect(buildChatTurn([], 'a'.repeat(MAX_MESSAGE_CHARS + 1))).toBeUndefined();

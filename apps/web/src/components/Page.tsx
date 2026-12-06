@@ -10,6 +10,7 @@ import {
   beginReading,
   dismissReply,
   endReading,
+  isActiveRequest,
   reportError,
   useAppStore,
 } from '../store/AppStore';
@@ -174,12 +175,16 @@ export const Page = (): ReactNode => {
                   className="h-full w-full"
                   timeout={SETTLE_BEFORE_READING}
                   onInkChange={setHasInk}
-                  onPageDrunk={() => {
-                    beginReading();
-                  }}
+                  onPageDrunk={() => beginReading()}
                   onRecognize={onRecognize}
-                  onRecognized={({ text }) => void onSubmit(text)}
-                  onRecognizeFailed={() => {
+                  onRecognized={({ text, requestId }) => {
+                    // `Atom.Reset` interrupts recognition but leaves an older `promiseExit` waiter
+                    // subscribed until the next call resolves; ignore any stale turn token.
+                    if (requestId !== undefined && !isActiveRequest(requestId)) return;
+                    void onSubmit(text);
+                  }}
+                  onRecognizeFailed={({ requestId }) => {
+                    if (requestId !== undefined && !isActiveRequest(requestId)) return;
                     endReading();
                     reportError({
                       line: UNREADABLE.line,

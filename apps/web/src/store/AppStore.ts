@@ -1,4 +1,4 @@
-import { type ChatMessage, MAX_HISTORY_MESSAGES } from '@diary/api';
+import { type ChatMessage, MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS } from '@diary/api';
 import { create } from 'zustand';
 import type { DiaryError } from '../lib/diary';
 
@@ -126,7 +126,9 @@ export const commitTurn = (
   reply: string,
 ): void => {
   if (requestId !== activeRequestId) return;
-  const answered: readonly ChatMessage[] = [...turn, { role: 'assistant', content: reply }];
+  const boundedReply = reply.trim().slice(0, MAX_MESSAGE_CHARS).trim();
+  if (boundedReply.length === 0) return;
+  const answered: readonly ChatMessage[] = [...turn, { role: 'assistant', content: boundedReply }];
   history = answered.slice(-MAX_HISTORY_MESSAGES);
 };
 

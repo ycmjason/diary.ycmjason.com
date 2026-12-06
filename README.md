@@ -48,9 +48,10 @@ pnpm 12 monorepo on Node 26, strict TypeScript 7, Biome, `repojj`, Vitest 5, and
   `POST /api/chat`.
 
 CI gates run in [ci.yml](.github/workflows/ci.yml); production deploys run via Cloudflare Workers
-Builds on pushes to `main`. Runtime secrets (`OPENROUTER_API_KEY`) live in baymutt
-(`ycmjason/diary.ycmjason.com/production`) and are loaded via `varlock`
-([.env.schema](apps/worker-web/.env.schema)).
+Builds on pushes to `main` (with public `VITE_POSTHOG_KEY` and `VITE_POSTHOG_HOST` build vars).
+Runtime secrets (`OPENROUTER_API_KEY`) live in baymutt (`ycmjason/diary.ycmjason.com/production`)
+and are loaded via `varlock` ([.env.schema](apps/worker-web/.env.schema)); manual `run deploy` maps
+baymutt's `POSTHOG_KEY` and `POSTHOG_HOST` into `VITE_POSTHOG_*` before building `@diary/web`.
 
 ## Running locally
 

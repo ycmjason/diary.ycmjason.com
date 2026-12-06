@@ -157,7 +157,12 @@ export class OpenRouter extends Context.Service<
   static readonly layer = Layer.effect(
     OpenRouter,
     Effect.gen(function* () {
-      const apiKey = yield* Config.Redacted('OPENROUTER_API_KEY');
+      // Default to empty redacted string so an absent secret never crashes `/api/health` at layer
+      // build; `streamChat` checks and responds with typed 503 `UpstreamUnavailableError`.
+      const apiKey = yield* Config.withDefault(
+        Config.Redacted('OPENROUTER_API_KEY'),
+        Redacted.make(''),
+      );
       const baseClient = yield* HttpClient.HttpClient;
       const encodeChatBody = Schema.encodeEffect(
         Schema.fromJsonString(ChatCompletionRequestSchema),
@@ -251,15 +256,15 @@ export class OpenRouter extends Context.Service<
           );
 
           if (response.status < 200 || response.status >= 300) {
-            // Drain body best-effort so the runtime does not warn about an unread response body.
-            yield* response.text.pipe(
-              Effect.map(text => text.slice(0, 200)),
-              Effect.catchCause(() => Effect.succeed('')),
-              Effect.flatMap(snippet =>
-                Effect.logWarning('openrouter rejected request').pipe(
-                  Effect.annotateLogs({ status: response.status, model: routeModels[0], snippet }),
-                ),
-              ),
+            // Acquire and immediately close the stream scope so the underlying ReadableStream is
+            // canceled without pulling a single byte or logging raw upstream text.
+            yield* Effect.scoped(Stream.toPull(response.stream)).pipe(
+              Effect.asVoid,
+              Effect.timeoutOrElse({ duration: '1 second', orElse: () => Effect.void }),
+              Effect.catchCause(() => Effect.void),
+            );
+            yield* Effect.logWarning('openrouter rejected request').pipe(
+              Effect.annotateLogs({ status: response.status, model: routeModels[0] }),
             );
             return yield* new UpstreamUnavailableError({ message: UPSTREAM_ERROR_MESSAGE });
           }
@@ -274,11 +279,6 @@ export class OpenRouter extends Context.Service<
               const upstreamEvents = response.stream.pipe(
                 Stream.decodeText(),
                 Stream.pipeThroughChannel(Sse.decode()),
-                Stream.timeoutOrElse({
-                  duration: UPSTREAM_SILENCE_TIMEOUT,
-                  orElse: () =>
-                    Stream.fail(new UpstreamUnavailableError({ message: UPSTREAM_ERROR_MESSAGE })),
-                }),
                 Stream.mapEffect(event =>
                   Effect.gen(function* () {
                     const data = event.data.trim();
@@ -338,6 +338,13 @@ export class OpenRouter extends Context.Service<
                   }),
                 ),
                 Stream.flatMap(items => Stream.fromIterable(items)),
+                // Placed after filtering so metadata-only SSE frames (`choices: []`, empty deltas)
+                // cannot keep a silent upstream open past the deadline.
+                Stream.timeoutOrElse({
+                  duration: UPSTREAM_SILENCE_TIMEOUT,
+                  orElse: () =>
+                    Stream.fail(new UpstreamUnavailableError({ message: UPSTREAM_ERROR_MESSAGE })),
+                }),
                 Stream.takeUntil(item => item.type === 'done' || item.type === 'error'),
               );
 

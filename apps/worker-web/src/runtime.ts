@@ -12,7 +12,7 @@ import { EdgeCache } from './platform/cache';
 import { type RateLimitBinding, RateLimits } from './platform/rate-limits';
 
 export type WorkerEnv = {
-  readonly OPENROUTER_API_KEY: string;
+  readonly OPENROUTER_API_KEY?: string | undefined;
   readonly ALLOWED_ORIGINS: string;
   readonly CHAT_BURST_LIMIT: RateLimitBinding;
   readonly CHAT_MINUTE_LIMIT: RateLimitBinding;

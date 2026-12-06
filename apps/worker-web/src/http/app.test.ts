@@ -38,6 +38,7 @@ const makeTestHandler = (options: {
   readonly burstLimit?: number;
   readonly minuteLimit?: number;
   readonly logs?: unknown[];
+  readonly omitApiKey?: boolean;
 }) => {
   const captured = options.logs ?? [];
   const captureLogger = Logger.make(({ message, cause }) => {
@@ -46,7 +47,7 @@ const makeTestHandler = (options: {
 
   const workerLayer = makeWorkerLayer(
     {
-      OPENROUTER_API_KEY: SECRET_KEY,
+      ...(options.omitApiKey ? {} : { OPENROUTER_API_KEY: SECRET_KEY }),
       ALLOWED_ORIGINS: ORIGIN,
     },
     {
@@ -404,6 +405,80 @@ describe('Worker HttpApp', () => {
     }
   });
 
+  it('cancels a stalled non-2xx upstream body without reading or logging its contents', async () => {
+    const logs: unknown[] = [];
+    let bodyCanceled = false;
+    let bodyPulled = false;
+
+    const app = makeTestHandler({
+      logs,
+      fetch: async input => {
+        const url = String(input);
+        if (url === CV_URL) return new Response('', { status: 200 });
+        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        return new Response(
+          new ReadableStream<Uint8Array>(
+            {
+              pull(controller) {
+                bodyPulled = true;
+                controller.enqueue(encoder.encode('echoed-upstream-secret-xyz'));
+                return new Promise(() => undefined);
+              },
+              cancel() {
+                bodyCanceled = true;
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+          { status: 429 },
+        );
+      },
+    });
+
+    try {
+      const res = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Hello?' }] })),
+      );
+      expect(res.status).toBe(503);
+      expect(bodyCanceled).toBe(true);
+      expect(bodyPulled).toBe(false);
+      expect(await res.json()).toMatchObject({ code: 'UpstreamUnavailableError' });
+      expect(JSON.stringify(logs)).not.toContain(SECRET_KEY);
+      expect(JSON.stringify(logs)).not.toContain('echoed-upstream-secret-xyz');
+    } finally {
+      await app.cleanup();
+    }
+  });
+
+  it('keeps /api/health at 200 and returns typed 503 on /api/chat when OPENROUTER_API_KEY is missing', async () => {
+    let fetchCalls = 0;
+    const app = makeTestHandler({
+      omitApiKey: true,
+      fetch: async input => {
+        const url = String(input);
+        if (url === CV_URL) return new Response('', { status: 200 });
+        if (url === OPENROUTER_MODELS_URL) return new Response(JSON.stringify({ data: [] }));
+        fetchCalls += 1;
+        return new Response('unexpected', { status: 500 });
+      },
+    });
+
+    try {
+      const health = await app.handler(new Request(`${ORIGIN}/api/health`));
+      expect(health.status).toBe(200);
+      expect(await health.json()).toEqual({ name: 'diary', status: 'ok' });
+
+      const chat = await app.handler(
+        chatRequest(JSON.stringify({ messages: [{ role: 'user', content: 'Hello?' }] })),
+      );
+      expect(chat.status).toBe(503);
+      expect(await chat.json()).toMatchObject({ code: 'UpstreamUnavailableError' });
+      expect(fetchCalls).toBe(0);
+    } finally {
+      await app.cleanup();
+    }
+  });
+
   it('maps mid-stream upstream error and premature EOF to safe terminal SSE error events', async () => {
     const cases: readonly (readonly string[])[] = [
       [
@@ -569,6 +644,59 @@ describe('Worker HttpApp', () => {
 
       yield* TestClock.adjust('10 seconds');
       streamController?.enqueue(encoder.encode(': OPENROUTER PROCESSING\n\n'));
+      yield* TestClock.adjust('11 seconds');
+      const events = yield* Fiber.join(fiber);
+      expect([...events]).toEqual([
+        {
+          type: 'error',
+          code: 'UpstreamUnavailableError',
+          message:
+            'Every free model is busy, rate-limited, or not answering. Try again in a moment.',
+        },
+      ]);
+    }),
+  );
+
+  it.effect('times out metadata-only OpenRouter SSE frames under TestClock', () =>
+    Effect.gen(function* () {
+      let streamController: ReadableStreamDefaultController<Uint8Array> | undefined;
+      const layer = OpenRouter.layer.pipe(
+        Layer.provide(
+          FetchHttpClient.layer.pipe(
+            Layer.provide(
+              Layer.succeed(FetchHttpClient.Fetch, async () => {
+                return new Response(
+                  new ReadableStream<Uint8Array>({
+                    start(controller) {
+                      streamController = controller;
+                      controller.enqueue(encoder.encode('data: {"choices":[]}\n\n'));
+                    },
+                  }),
+                  { status: 200, headers: { 'content-type': 'text/event-stream' } },
+                );
+              }),
+            ),
+          ),
+        ),
+        Layer.provide(
+          ConfigProvider.layer(ConfigProvider.fromUnknown({ OPENROUTER_API_KEY: SECRET_KEY })),
+        ),
+      );
+
+      const fiber = yield* Effect.forkChild(
+        Effect.gen(function* () {
+          const openRouter = yield* OpenRouter;
+          const stream = yield* openRouter.streamChat({
+            models: ['openrouter/free'],
+            systemPrompts: ['You are Jason.'],
+            messages: [{ role: 'user', content: 'Hello?' }],
+          });
+          return yield* Stream.runCollect(stream);
+        }).pipe(Effect.provide(layer)),
+      );
+
+      yield* TestClock.adjust('10 seconds');
+      streamController?.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":""}}]}\n\n'));
       yield* TestClock.adjust('11 seconds');
       const events = yield* Fiber.join(fiber);
       expect([...events]).toEqual([

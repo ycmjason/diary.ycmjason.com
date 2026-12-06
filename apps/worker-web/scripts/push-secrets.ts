@@ -30,7 +30,11 @@ try {
     bodyPath,
     JSON.stringify({
       secrets: {
-        OPENROUTER_API_KEY: { type: 'secret_text', text: apiKey },
+        OPENROUTER_API_KEY: {
+          name: 'OPENROUTER_API_KEY',
+          type: 'secret_text',
+          text: apiKey,
+        },
       },
     }),
     { mode: 0o600 },
@@ -44,6 +48,7 @@ try {
     ...(deployToken ? { CLOUDFLARE_API_TOKEN: deployToken } : {}),
   };
 
+  // Discard stdout because Cloudflare's bulk-edit response schema can echo secret fields.
   execFileSync(
     'pnpm',
     [
@@ -57,7 +62,7 @@ try {
       '--body',
       `@${bodyPath}`,
     ],
-    { cwd: packageDir, env: childEnv, stdio: ['ignore', 'inherit', 'inherit'] },
+    { cwd: packageDir, env: childEnv, stdio: ['ignore', 'ignore', 'inherit'] },
   );
   console.log(`Updated runtime secrets on ${WORKER_NAME} (${PERSONAL_ACCOUNT_ID}).`);
 } finally {

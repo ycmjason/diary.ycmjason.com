@@ -11,7 +11,7 @@
     "build": "pnpm run assemble && cf build --mode production",
     "build:bootstrap": "pnpm run assemble && cf build --mode bootstrap",
     "cf:types": "cf workers types",
-    "deploy": "pnpm run assemble && varlock run --include-internal -- node scripts/deploy.ts",
+    "deploy": "varlock run --include-internal -- node scripts/deploy.ts",
     "secrets:push": "varlock run --include-internal -- node scripts/push-secrets.ts",
     "test": "vitest run",
     "check:effect": "effect-tsgo diagnostics --project tsconfig.worker.json --format text"

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
  * Manual deploy helper (normal releases deploy through Cloudflare Workers Builds on push to `main`).
- * Runs `cf build` + `cf deploy --prebuilt --secrets-file <tmp>` under varlock + baymutt, keeping
+ * Builds and assembles `@diary/web` (mapping `POSTHOG_*` from baymutt to `VITE_POSTHOG_*`), then
+ * runs `cf build` + `cf deploy --prebuilt --secrets-file <tmp>` under varlock + baymutt, keeping
  * `OPENROUTER_API_KEY` off argv and cleaning up the `0600` temp file unconditionally.
  *
- * Pass `--mode bootstrap` for an initial Worker upload without attaching `diary.ycmjason.com`.
+ * Pass `--mode bootstrap` only for initial pre-cutover Worker provisioning without attaching
+ * `diary.ycmjason.com` (once attached, `cf` keeps existing custom domains).
  */
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,13 +35,23 @@ try {
   chmodSync(secretsPath, 0o600);
 
   const deployToken = process.env.CLOUDFLARE_DEPLOY_TOKEN?.trim();
+  const posthogKey = process.env.POSTHOG_KEY?.trim() || process.env.VITE_POSTHOG_KEY?.trim();
+  const posthogHost = process.env.POSTHOG_HOST?.trim() || process.env.VITE_POSTHOG_HOST?.trim();
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
     CI: 'true',
     CLOUDFLARE_ACCOUNT_ID: PERSONAL_ACCOUNT_ID,
     ...(deployToken ? { CLOUDFLARE_API_TOKEN: deployToken } : {}),
+    ...(posthogKey ? { VITE_POSTHOG_KEY: posthogKey } : {}),
+    ...(posthogHost ? { VITE_POSTHOG_HOST: posthogHost } : {}),
   };
 
+  const { OPENROUTER_API_KEY: _omittedApiKey, ...assembleEnv } = childEnv;
+  execFileSync('pnpm', ['run', 'assemble'], {
+    cwd: packageDir,
+    env: assembleEnv,
+    stdio: 'inherit',
+  });
   execFileSync('pnpm', ['exec', 'cf', 'build', '--mode', mode], {
     cwd: packageDir,
     env: childEnv,
