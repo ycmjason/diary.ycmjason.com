@@ -9,58 +9,92 @@ Live at **[diary.ycmjason.com](https://diary.ycmjason.com/)**.
 
 **Handwriting.** Strokes drawn on the canvas are sent to Google's handwriting IME
 (`https://www.google.com/inputtools/request?ime=handwriting`), the same endpoint
-[handwriting.js](https://www.chenyuho.com/project/handwritingjs/) found. The stroke
-capture and request logic live in
-[HandwritingRecognizerCanvasController.ts](src/handwriting/HandwritingRecognizerCanvasController.ts).
-The canvas auto-submits 1.5s after the last stroke. Keyboard input is the alternative,
-toggled on the page.
+[handwriting.js](https://www.chenyuho.com/project/handwritingjs/) found. Stroke capture and ink
+absorption live in
+[HandwritingRecognizerCanvasController.ts](apps/web/src/handwriting/HandwritingRecognizerCanvasController.ts);
+the HTTP request, schema decoding, and timeout live in
+[handwriting.ts](apps/web/src/lib/handwriting.ts). The canvas auto-submits 1.5s after the last
+stroke. Keyboard input is the alternative, toggled on the page.
 
-**Answers.** Free OpenRouter models, reached through `@tanstack/ai` and streamed into the
-page. The model list is picked at runtime from OpenRouter's catalogue — free, tool-capable,
-best intelligence index first, top 3 as a fallback chain, with `openrouter/free` as a last
-resort. Free models are rate-limited often, so "the ink will not come" is a designed state,
-not an edge case. See [streamText.ts](src/ai/streamText.ts).
+**Answers.** A same-origin Cloudflare Worker (`ycmjason-diary-web`) proxies `POST /api/chat` to
+free OpenRouter models over Server-Sent Events using Effect v4. The OpenRouter API key stays
+server-side as a Worker secret. Every request is restricted to zero-priced `:free` models (picked
+from the top 10 tool-capable, non-mandatory-reasoning free models with `openrouter/free` as last
+fallback, plus OpenRouter's zero-price provider filter), gated by `Origin` / `Sec-Fetch-Site`,
+per-IP rate limits (burst + per-minute, IPv6 normalized to `/64`), and strict body/message caps.
+Free models are rate-limited often, so "the ink will not come" is a designed state, not an edge
+case. See [openrouter.ts](apps/worker-web/src/services/openrouter.ts) and
+[diary.ts](apps/worker-web/src/services/diary.ts).
 
-**Grounding.** The system prompt in [SYSTEM_PROMPT](src/ai/SYSTEM_PROMPT), plus Jason's
-live CV fetched from `https://ycmjason.com/cv.md`.
+**Grounding.** The system prompt in [SYSTEM_PROMPT](apps/worker-web/src/ai/SYSTEM_PROMPT), plus
+Jason's live CV fetched from `https://ycmjason.com/cv.md` and edge-cached in the Worker.
 
-**Memory.** The last 12 messages are replayed to the model so follow-ups work. In memory
-only, never rendered, gone on reload. See [AppStore.ts](src/store/AppStore.ts).
+**Memory.** Up to 12 completed messages (6 exchanges) stay in browser memory for the length of the
+visit, sent alongside the current question (up to 13 messages per request, oldest complete pairs
+trimmed to fit the byte budget). Never rendered, gone on reload. See
+[AppStore.ts](apps/web/src/store/AppStore.ts) and [packages/api](packages/api/src/index.ts).
 
-## Stack
+## Workspace layout
 
-Client-only React + Vite + Tailwind v4 + zustand + motion. No backend. PostHog captures
-submitted prompts and replies. Deployed to GitHub Pages on push to `main`
-([cd.yml](.github/workflows/cd.yml)).
+pnpm 12 monorepo on Node 26, strict TypeScript 7, Biome, `repojj`, Vitest 5, and Effect v4:
 
-The OpenRouter key ships in the bundle. There is no server to hide it behind; it is a free
-key by design.
+- **[packages/api](packages/api)** (`@diary/api`) — shared `HttpApi` definition (`DiaryApi`), SSE
+  event schemas, typed errors, and turn-trimming helper.
+- **[apps/web](apps/web)** (`@diary/web`) — React 19 + Vite 8 + Tailwind v4 + Motion + Zustand +
+  `@effect/atom-react` SPA. PostHog captures submitted prompts and replies in production.
+- **[apps/worker-web](apps/worker-web)** (`@diary/worker-web`) — single Cloudflare Worker
+  configured with [cloudflare.config.ts](apps/worker-web/cloudflare.config.ts) (`cf` CLI +
+  `@cloudflare/vite-plugin`), serving the assembled SPA assets, `_headers`, `GET /api/health`, and
+  `POST /api/chat`.
 
-## Running it
+CI gates run in [ci.yml](.github/workflows/ci.yml); production deploys run via Cloudflare Workers
+Builds on pushes to `main`. Runtime secrets (`OPENROUTER_API_KEY`) live in baymutt
+(`ycmjason/diary.ycmjason.com/production`) and are loaded via `varlock`
+([.env.schema](apps/worker-web/.env.schema)).
 
-Node 26, pnpm.
+## Running locally
+
+Node 26, pnpm 12.
 
 ```sh
 pnpm install
-pnpm dev
 ```
 
-`.env.local`:
+Add `apps/worker-web/.dev.vars`:
 
 ```sh
-VITE_OPENROUTER_API_KEY=
+OPENROUTER_API_KEY=
+```
+
+Optionally add `apps/web/.env.local` for PostHog (only initialized in production builds):
+
+```sh
 VITE_POSTHOG_KEY=
 VITE_POSTHOG_HOST=
 ```
 
-| Command | What |
-| --- | --- |
-| `pnpm dev` | Vite dev server |
-| `pnpm build` | typecheck, then build to `dist` |
-| `pnpm test` | assert-based checks for the reply-splitting utils |
-| `pnpm lint` / `pnpm check:fix` | Biome |
+Start the Worker (`:8787`) and SPA (`:5173`, proxying `/api` to `:8787`) from the repo root:
 
-Design and product notes: [DESIGN.md](DESIGN.md), [PRODUCT.md](PRODUCT.md).
+```sh
+pnpm dev:worker
+pnpm dev:web
+```
+
+| Command                                      | What                                                                                          |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pnpm dev:worker`                            | Run the Cloudflare Worker locally via `cf dev`                                                |
+| `pnpm dev:web`                               | Run the Vite dev server (proxies `/api` to the Worker)                                        |
+| `pnpm build`                                 | Build `@diary/web`, assemble static assets + `_headers`, and run `cf build --mode production` |
+| `pnpm test`                                  | Run Vitest suites across all packages                                                         |
+| `pnpm check`                                 | Biome, doc-link check, web-entry check, and Effect diagnostics (`@effect/tsgo`)               |
+| `pnpm check:fix`                             | Autofix Biome lint and formatting issues                                                      |
+| `pnpm typecheck`                             | Typecheck the composite TypeScript project graph (`tsc -b`)                                   |
+| `pnpm repojj:check`                          | Check monorepo structure hygiene (`type: "module"`, composite tsconfigs, references)          |
+| `pnpm -F @diary/worker-web run secrets:push` | Push `OPENROUTER_API_KEY` from baymutt via `varlock` and `cf`                                 |
+| `pnpm -F @diary/worker-web run deploy`       | Manual fallback build + deploy with secrets via `varlock` and `cf`                            |
+
+Design, product, and agent notes: [DESIGN.md](DESIGN.md), [PRODUCT.md](PRODUCT.md),
+[AGENTS.md](AGENTS.md).
 
 ## Author
 

@@ -43,16 +43,19 @@ reverse-engineered Google IME path, so the fiction survives the interaction.
   stroke, recognised via Google's handwriting IME) and keyboard (Enter submits).
 - Replies stream, then reveal one line at a time; the visitor clicks to advance and
   clicks again to dismiss. Model is prompted for 2–4 lines, each under 20 words.
-- The diary remembers the visit: the last twelve messages (roughly six exchanges) are
-  replayed to the model, so follow-ups like "why?" work. The memory is never shown —
-  no transcript, no scrollback — and a failed turn is not remembered.
+- The diary remembers the visit: the last twelve completed messages (six exchanges) are
+  replayed alongside the current question (up to thirteen messages per request) so follow-ups
+  like "why?" work. The memory is never shown — no transcript, no scrollback — and a failed turn
+  is not remembered.
 - Every question is taken as being about Jason; a visitor who insists otherwise is
   steered back to him rather than answered on their own terms.
-- Grounded on Jason's live CV fetched from `https://ycmjason.com/cv.md`.
-- Client-only React + Vite + Tailwind v4 + zustand + motion. No backend. The
-  OpenRouter key ships in the bundle; there is nothing to protect server-side.
-- Two failure states need visible design: "every free model is rate-limited" and
-  "the model thought and never answered".
+- Grounded on Jason's live CV fetched from `https://ycmjason.com/cv.md` and edge-cached by the
+  Worker.
+- Single Cloudflare Worker serving the React + Vite + Tailwind v4 + zustand + motion + Effect SPA
+  and a same-origin `/api/chat` SSE proxy. The OpenRouter key stays server-side, restricted to
+  zero-priced `:free` models with `Origin` checks, per-IP rate limits, and payload/token caps.
+- Failure states need visible design: "every free model is rate-limited", "too many questions in
+  a short time" (per-IP 429), and "the model thought and never answered".
 - PostHog captures each submitted prompt and response.
 - A disclaimer must remain visible: the diary's claims are unreliable and its
   opinions are not Jason's.
@@ -64,7 +67,7 @@ reverse-engineered Google IME path, so the fiction survives the interaction.
   the object is a worn black leather diary with pale cream pages and blue-black ink,
   not aged parchment.
 - Voice: witty, sarcastic, brief; refuses overengineering; always circles back to
-  Jason. Defined in `src/ai/SYSTEM_PROMPT`.
+  Jason. Defined in `apps/worker-web/src/ai/SYSTEM_PROMPT`.
 - Open source; the repository link is public and shown on the surface.
 
 ## Evidence on Hand

@@ -10,7 +10,13 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+public-assets
+.cloudflare
+.wrangler
+.dev.vars
 *.local
+*.tsbuildinfo
+tmp
 
 # Editor directories and files
 .vscode/*
@@ -22,6 +28,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-.yarn/*
-!.yarn/releases
