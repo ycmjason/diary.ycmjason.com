@@ -30,7 +30,9 @@ come" is a designed state, not an edge case. See
 [diary.ts](apps/worker-web/src/services/diary.ts).
 
 **Grounding.** The system prompt in [SYSTEM_PROMPT](apps/worker-web/src/ai/SYSTEM_PROMPT), plus
-Jason's live CV fetched from `https://ycmjason.com/cv.md` and edge-cached in the Worker.
+Jason's live CV (`https://ycmjason.com/cv.md`) and Fishball studio pages
+(`https://fishball.app/` and `https://fishball.ltd/`, requesting `Accept: text/markdown` and
+stripping HTML to compact plain text otherwise), all edge-cached hourly in the Worker.
 
 **Memory.** Up to 12 completed messages (6 exchanges) stay in browser memory for the length of the
 visit, sent alongside the current question (up to 13 messages per request, oldest complete pairs

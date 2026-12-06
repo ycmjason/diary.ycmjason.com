@@ -1,7 +1,8 @@
 /**
- * Diary domain service: grounds replies on `SYSTEM_PROMPT`, the current UTC timestamp, and a
- * best-effort edge-cached fetch of Jason's live CV, plans session-sticky free-model batches with
- * tier-2 backups and short per-PoP failure cooldowns, and performs up to one pre-header retry.
+ * Diary domain service: grounds replies on `SYSTEM_PROMPT`, the current UTC timestamp, and
+ * best-effort hourly edge-cached fetches of Jason's live CV and Fishball studio pages, plans
+ * session-sticky free-model batches with tier-2 backups and short per-PoP failure cooldowns, and
+ * performs up to one pre-header retry.
  */
 import { type ChatMessage, type ChatStreamEvent, UpstreamUnavailableError } from '@diary/api';
 import * as Cause from 'effect/Cause';
@@ -17,6 +18,7 @@ import * as Schema from 'effect/Schema';
 import * as Stream from 'effect/Stream';
 import SYSTEM_PROMPT from '../ai/SYSTEM_PROMPT?raw';
 import { EdgeCache, ExecutionCtx, scheduleBackground } from '../platform/cache';
+import { extractGroundingText } from '../utils/extractHtmlText';
 import {
   isConcreteFreeModelId,
   type ModelBatch,
@@ -32,15 +34,21 @@ import {
 } from './openrouter';
 
 export const CV_URL = 'https://ycmjason.com/cv.md';
+export const FISHBALL_APP_URL = 'https://fishball.app/';
+export const FISHBALL_LTD_URL = 'https://fishball.ltd/';
 const CV_CACHE_KEY = 'https://cache.diary.internal/cv-v1';
+const FISHBALL_APP_CACHE_KEY = 'https://cache.diary.internal/fishball-app-v1';
+const FISHBALL_LTD_CACHE_KEY = 'https://cache.diary.internal/fishball-ltd-v1';
 const POOL_CACHE_KEY = 'https://cache.diary.internal/models-free-v2';
 const COOLDOWN_CACHE_KEY = 'https://cache.diary.internal/models-cooldown-v1';
-const CV_TTL_SECONDS = 3_600;
+const GROUNDING_TTL_SECONDS = 3_600;
 const POOL_TTL_SECONDS = 900;
 export const COOLDOWN_TTL_SECONDS = 60;
 const COOLDOWN_MS = COOLDOWN_TTL_SECONDS * 1_000;
-const CV_TIMEOUT = '4 seconds';
+const GROUNDING_TIMEOUT = '4 seconds';
 const MAX_CV_CHARS = 32_000;
+const MAX_FISHBALL_APP_CHARS = 12_000;
+const MAX_FISHBALL_LTD_CHARS = 8_000;
 const FIRST_ATTEMPT_CONNECT_CAP_MS = 11_000;
 const MIN_FIRST_ATTEMPT_BUDGET_MS = 1_000;
 const MIN_RETRY_BUDGET_MS = 1_500;
@@ -101,27 +109,50 @@ export class Diary extends Context.Service<
       const decodeCooldowns = Schema.decodeUnknownOption(CooldownCacheSchema);
       const encodeCooldowns = Schema.encodeEffect(CooldownCacheSchema);
 
-      const loadCv = Effect.fn('Diary.loadCv')(function* () {
-        const cached = yield* cache.get(CV_CACHE_KEY);
+      const loadGroundingSource = Effect.fn('Diary.loadGroundingSource')(function* ({
+        url,
+        cacheKey,
+        label,
+        maxChars,
+        accept,
+        stripHtml,
+      }: {
+        readonly url: string;
+        readonly cacheKey: string;
+        readonly label: string;
+        readonly maxChars: number;
+        readonly accept: string;
+        readonly stripHtml: boolean;
+      }) {
+        const cached = yield* cache.get(cacheKey);
         if (Option.isSome(cached)) return cached.value;
 
-        const fetched = yield* httpClient.execute(HttpClientRequest.get(CV_URL)).pipe(
-          Effect.flatMap(response => response.text),
+        const request = HttpClientRequest.get(url).pipe(
+          HttpClientRequest.setHeader('accept', accept),
+        );
+        const fetched = yield* httpClient.execute(request).pipe(
+          Effect.flatMap(response =>
+            response.text.pipe(
+              Effect.map(body =>
+                stripHtml ? extractGroundingText(body, response.headers['content-type']) : body,
+              ),
+            ),
+          ),
           Effect.timeoutOrElse({
-            duration: CV_TIMEOUT,
+            duration: GROUNDING_TIMEOUT,
             orElse: () => Effect.succeed(''),
           }),
-          Effect.map(text => text.slice(0, MAX_CV_CHARS)),
+          Effect.map(text => text.trim().slice(0, maxChars).trim()),
           Effect.catchCause(cause =>
             Cause.hasInterruptsOnly(cause)
               ? Effect.interrupt
-              : Effect.logWarning('cv fetch failed', cause).pipe(Effect.as('')),
+              : Effect.logWarning(`${label} fetch failed`, cause).pipe(Effect.as('')),
           ),
         );
 
         if (fetched !== '') {
           yield* scheduleBackground(
-            cache.put({ keyUrl: CV_CACHE_KEY, value: fetched, ttlSeconds: CV_TTL_SECONDS }),
+            cache.put({ keyUrl: cacheKey, value: fetched, ttlSeconds: GROUNDING_TTL_SECONDS }),
           );
         }
         return fetched;
@@ -162,16 +193,40 @@ export class Diary extends Context.Service<
           const deadlineMs = requestStartedAt + UPSTREAM_CONNECT_TIMEOUT_MS;
           const execCtx = yield* Effect.serviceOption(ExecutionCtx);
 
-          const [cv, pool, activeCooldowns, anonA, anonB] = yield* Effect.all(
-            [
-              loadCv(),
-              loadPool(),
-              loadCooldowns(requestStartedAt),
-              sessionId === undefined ? Random.next : Effect.succeed(0),
-              sessionId === undefined ? Random.next : Effect.succeed(0),
-            ],
-            { concurrency: 'unbounded' },
-          );
+          const [cv, fishballApp, fishballLtd, pool, activeCooldowns, anonA, anonB] =
+            yield* Effect.all(
+              [
+                loadGroundingSource({
+                  url: CV_URL,
+                  cacheKey: CV_CACHE_KEY,
+                  label: 'cv',
+                  maxChars: MAX_CV_CHARS,
+                  accept: 'text/markdown, text/plain;q=0.9',
+                  stripHtml: false,
+                }),
+                loadGroundingSource({
+                  url: FISHBALL_APP_URL,
+                  cacheKey: FISHBALL_APP_CACHE_KEY,
+                  label: 'fishball.app',
+                  maxChars: MAX_FISHBALL_APP_CHARS,
+                  accept: 'text/markdown, text/html;q=0.9',
+                  stripHtml: true,
+                }),
+                loadGroundingSource({
+                  url: FISHBALL_LTD_URL,
+                  cacheKey: FISHBALL_LTD_CACHE_KEY,
+                  label: 'fishball.ltd',
+                  maxChars: MAX_FISHBALL_LTD_CHARS,
+                  accept: 'text/markdown, text/html;q=0.9',
+                  stripHtml: true,
+                }),
+                loadPool(),
+                loadCooldowns(requestStartedAt),
+                sessionId === undefined ? Random.next : Effect.succeed(0),
+                sessionId === undefined ? Random.next : Effect.succeed(0),
+              ],
+              { concurrency: 'unbounded' },
+            );
 
           const nextRandom = makeSeededRandom(sessionId ?? `anon:${anonA}:${anonB}`);
           const batches = planModelBatches({
@@ -221,6 +276,8 @@ export class Diary extends Context.Service<
           const systemPrompts = [
             `Today's date: ${todayIso}\n${SYSTEM_PROMPT}`,
             ...(cv !== '' ? [`### Jason Yu's CV\n\n${cv}`] : []),
+            ...(fishballApp !== '' ? [`### Fishball Apps (fishball.app)\n\n${fishballApp}`] : []),
+            ...(fishballLtd !== '' ? [`### Fishball Ltd (fishball.ltd)\n\n${fishballLtd}`] : []),
           ];
 
           const [firstBatch, secondBatch] = batches;
