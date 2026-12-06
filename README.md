@@ -18,12 +18,15 @@ stroke. Keyboard input is the alternative, toggled on the page.
 
 **Answers.** A same-origin Cloudflare Worker (`ycmjason-diary-web`) proxies `POST /api/chat` to
 free OpenRouter models over Server-Sent Events using Effect v4. The OpenRouter API key stays
-server-side as a Worker secret. Every request is restricted to zero-priced `:free` models (picked
-from the top 10 tool-capable, non-mandatory-reasoning free models with `openrouter/free` as last
-fallback, plus OpenRouter's zero-price provider filter), gated by `Origin` / `Sec-Fetch-Site`,
-per-IP rate limits (burst + per-minute, IPv6 normalized to `/64`), and strict body/message caps.
-Free models are rate-limited often, so "the ink will not come" is a designed state, not an edge
-case. See [openrouter.ts](apps/worker-web/src/services/openrouter.ts) and
+server-side as a Worker secret. Every request is restricted to zero-priced `:free` models (drawn
+session-stickily from intelligence-ranked tool-capable, non-mandatory-reasoning free models, backed
+by an unscored `:free` tier-2 pool and `openrouter/free` last, with `provider.max_price: 0`,
+`provider.sort: 'latency'`, one server-side pre-header retry across untried models, and a 60s
+per-PoP failure cooldown), gated by `Origin` / `Sec-Fetch-Site`, per-IP rate limits (burst +
+per-minute, IPv6 `/64`), and strict body/message caps. The winning `model` is logged in Worker
+output and on PostHog `submit llm` events. Free models are rate-limited often, so "the ink will not
+come" is a designed state, not an edge case. See
+[openrouter.ts](apps/worker-web/src/services/openrouter.ts) and
 [diary.ts](apps/worker-web/src/services/diary.ts).
 
 **Grounding.** The system prompt in [SYSTEM_PROMPT](apps/worker-web/src/ai/SYSTEM_PROMPT), plus

@@ -172,7 +172,7 @@ const ChatHandlers = HttpApiBuilder.group(
     return handlers.handleAll({
       // Marked interruptible so aborting `Request.signal` before response headers cancels upstream IO.
       stream: Effect.fn(function* ({ payload }) {
-        return yield* diary.reply(payload.messages);
+        return yield* diary.reply({ messages: payload.messages, sessionId: payload.sessionId });
       }, Effect.interruptible),
     });
   }),

@@ -16,6 +16,7 @@ import {
   failRequest,
   finishRequest,
   getHistory,
+  getSessionId,
   isActiveRequest,
 } from '../store/AppStore';
 import { toReplyLines } from '../utils/toReplyLines';
@@ -41,6 +42,7 @@ export const webRuntime = Atom.runtime(WebLive);
 export type AskDiaryOutcome = {
   readonly isStale: boolean;
   readonly response: string | undefined;
+  readonly model: string | undefined;
   readonly error: DiaryError | undefined;
 };
 
@@ -51,7 +53,8 @@ export type AskDiaryOutcome = {
  */
 export const runDiaryTurn = Effect.fn('diary.runDiaryTurn')(function* (prompt: string) {
   const requestId = beginReading(prompt);
-  const turn = buildChatTurn(getHistory(), prompt);
+  const sessionId = getSessionId();
+  const turn = buildChatTurn(getHistory(), prompt, sessionId);
 
   if (turn === undefined) {
     failRequest(requestId, TOO_LONG_ERROR);
@@ -59,6 +62,7 @@ export const runDiaryTurn = Effect.fn('diary.runDiaryTurn')(function* (prompt: s
     return {
       isStale: !isActiveRequest(requestId),
       response: undefined,
+      model: undefined,
       error: TOO_LONG_ERROR,
     } satisfies AskDiaryOutcome;
   }
@@ -68,15 +72,17 @@ export const runDiaryTurn = Effect.fn('diary.runDiaryTurn')(function* (prompt: s
   return yield* diary
     .streamReply({
       messages: turn,
+      sessionId,
       onDelta: delta => appendReplyDelta(requestId, delta),
     })
     .pipe(
       Effect.match({
-        onSuccess: written => {
+        onSuccess: ({ text: written, model }) => {
           if (!isActiveRequest(requestId)) {
             return {
               isStale: true,
               response: undefined,
+              model: undefined,
               error: undefined,
             } satisfies AskDiaryOutcome;
           }
@@ -85,6 +91,7 @@ export const runDiaryTurn = Effect.fn('diary.runDiaryTurn')(function* (prompt: s
             return {
               isStale: false,
               response: undefined,
+              model,
               error: EMPTY_REPLY_ERROR,
             } satisfies AskDiaryOutcome;
           }
@@ -92,6 +99,7 @@ export const runDiaryTurn = Effect.fn('diary.runDiaryTurn')(function* (prompt: s
           return {
             isStale: false,
             response: written,
+            model,
             error: undefined,
           } satisfies AskDiaryOutcome;
         },
@@ -101,6 +109,7 @@ export const runDiaryTurn = Effect.fn('diary.runDiaryTurn')(function* (prompt: s
             return {
               isStale: true,
               response: undefined,
+              model: undefined,
               error: undefined,
             } satisfies AskDiaryOutcome;
           }
@@ -108,6 +117,7 @@ export const runDiaryTurn = Effect.fn('diary.runDiaryTurn')(function* (prompt: s
           return {
             isStale: false,
             response: undefined,
+            model: undefined,
             error: diaryError,
           } satisfies AskDiaryOutcome;
         },
