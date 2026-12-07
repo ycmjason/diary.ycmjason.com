@@ -3,6 +3,7 @@ import * as Atom from 'effect/reactivity/Atom';
 import { type ReactNode, useEffect } from 'react';
 import { Endpaper } from './components/Endpaper';
 import { Page } from './components/Page';
+import { SponsorBanner } from './components/SponsorBanner';
 import { askDiaryAtom, recognizeHandwritingAtom } from './lib/runtime';
 import { closeDiary, dismissReply, openDiary, useAppStore } from './store/AppStore';
 import { clsx } from './utils/clsx';
@@ -55,6 +56,7 @@ export function App(): ReactNode {
         currentTarget.style.setProperty('--my', `${clientY / window.innerHeight - 0.5}`);
       }}
     >
+      <SponsorBanner />
       <div className="candlelight" />
 
       <div className="tilt">
@@ -96,7 +98,7 @@ export function App(): ReactNode {
         onClick={openDiary}
         inert={isOpen}
         className={clsx(
-          'on-dark absolute inset-0 z-20 flex items-end justify-center pb-[max(1.25rem,calc(50svh-var(--page-h)/2-2.75rem))] transition-opacity duration-500',
+          'on-dark absolute inset-x-0 top-[var(--sponsor-bar-h)] bottom-0 z-20 flex items-end justify-center pb-[max(0.85rem,calc(50svh-var(--sponsor-bar-h)/2-var(--page-h)/2-2.75rem))] transition-opacity duration-500',
           isOpen ? 'opacity-0' : 'opacity-100',
         )}
       >
