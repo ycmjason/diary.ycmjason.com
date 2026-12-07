@@ -18,10 +18,19 @@ describe('diary sponsors catalog', () => {
     const desktop = new URL(
       resolveSponsorHref(aceIt, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)'),
     );
-    expect(desktop.origin + desktop.pathname).toBe('https://fishball.app/');
-    expect(desktop.hash).toBe('#apps');
+    expect(desktop.origin + desktop.pathname).toBe('https://liuk.fsh.ba/');
     expect(desktop.searchParams.get('utm_source')).toBe(SPONSOR_SOURCE_DIARY);
     expect(desktop.searchParams.get('utm_medium')).toBe('sponsor_banner');
+
+    const taskShuffle = SPONSOR_LIST.find(entry => entry.id === 'taskshuffle');
+    expect(taskShuffle).toBeDefined();
+    if (taskShuffle !== undefined) {
+      const taskDesktop = new URL(
+        resolveSponsorHref(taskShuffle, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)'),
+      );
+      expect(taskDesktop.origin + taskDesktop.pathname).toBe('https://taskshuffle.fsh.ba/');
+      expect(taskDesktop.searchParams.get('utm_source')).toBe(SPONSOR_SOURCE_DIARY);
+    }
 
     const android = new URL(resolveSponsorHref(aceIt, 'Mozilla/5.0 (Linux; Android 15; Pixel 9)'));
     expect(android.searchParams.get('id')).toBe('app.fishball.ace_it.liuk');
