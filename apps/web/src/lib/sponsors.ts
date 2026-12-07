@@ -38,7 +38,7 @@ export const SPONSOR_LIST: readonly Sponsor[] = [
   },
   {
     id: 'ace-it-liuk',
-    name: 'Ace It: Life in the UK',
+    name: 'Ace It: Life in the UK Test',
     icon: aceitIcon,
     iconKind: 'tile',
     href: 'https://fishball.app/#apps',
@@ -134,6 +134,10 @@ export const SPONSOR_ENQUIRY_URL = withSponsorAttribution(
   'https://goblet.ycmjason.com/?sponsor=1',
   SPONSOR_SOURCE_DIARY,
 );
+
+/** Transparent modal embed route rendered inside Diary's in-page overlay. */
+export const SPONSOR_EMBED_ORIGIN = 'https://goblet.ycmjason.com';
+export const SPONSOR_EMBED_URL = `${SPONSOR_EMBED_ORIGIN}/sponsor-embed`;
 
 /** Picks the native store link for mobile apps and attaches click-source attribution parameters. */
 export const resolveSponsorHref = (

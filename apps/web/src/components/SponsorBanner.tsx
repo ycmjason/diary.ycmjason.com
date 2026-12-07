@@ -1,8 +1,7 @@
 import posthog from 'posthog-js';
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   resolveSponsorHref,
-  SPONSOR_ENQUIRY_URL,
   SPONSOR_LIST,
   SPONSOR_MAX_SLOTS,
   SPONSOR_SPOTS_LEFT,
@@ -25,19 +24,6 @@ const trackEvent = (name: string, props: Record<string, string> = {}): void => {
   }
 };
 
-const PauseGlyph = (): ReactNode => (
-  <svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true">
-    <rect x="2.2" y="2" width="2.5" height="8" rx="0.6" />
-    <rect x="7.3" y="2" width="2.5" height="8" rx="0.6" />
-  </svg>
-);
-
-const PlayGlyph = (): ReactNode => (
-  <svg viewBox="0 0 12 12" width="11" height="11" fill="currentColor" aria-hidden="true">
-    <path d="M3 2.1v7.8a.5.5 0 0 0 .76.43l6.4-3.9a.5.5 0 0 0 0-.86l-6.4-3.9A.5.5 0 0 0 3 2.1Z" />
-  </svg>
-);
-
 const MegaphoneGlyph = (): ReactNode => (
   <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
     <path d="M12.75 2.5a.6.6 0 0 0-.35.11L7.3 5.5H3.6A1.6 1.6 0 0 0 2 7.1v1.8a1.6 1.6 0 0 0 1.6 1.6h.5l.65 2.4a.65.65 0 0 0 .63.48h.92a.55.55 0 0 0 .53-.7L6.2 10.5h1.1l5.1 2.89a.6.6 0 0 0 .9-.52V3.13a.6.6 0 0 0-.55-.63Z" />
@@ -57,12 +43,12 @@ const SponsorRun = ({
   duplicate,
   userAgent,
   onSelect,
-  onEnquire,
+  onOpenEnquiry,
 }: {
   readonly duplicate: boolean;
   readonly userAgent: string;
   readonly onSelect: (id: SponsorId) => void;
-  readonly onEnquire: () => void;
+  readonly onOpenEnquiry: () => void;
 }): ReactNode => (
   <ul
     className={`sponsor-run${duplicate ? ' sponsor-dup' : ''}`}
@@ -90,56 +76,53 @@ const SponsorRun = ({
             <span className="sponsor-name">{sponsor.name}</span>
           </a>
         </li>
-        <li aria-hidden="true" className="sponsor-sep">
-          ·
-        </li>
+        <li aria-hidden="true" className="sponsor-sep" />
       </Fragment>
     ))}
     <li>
-      <a
-        href={SPONSOR_ENQUIRY_URL}
-        target="_blank"
-        rel="noopener noreferrer"
+      <button
+        type="button"
         tabIndex={duplicate ? -1 : undefined}
         aria-label={CTA_ARIA_LABEL}
         data-sponsor-cta={duplicate ? undefined : 'primary'}
         className="sponsor-cta"
-        onClick={onEnquire}
+        onClick={onOpenEnquiry}
       >
         <span className="sponsor-cta-icon" aria-hidden="true">
           <MegaphoneGlyph />
         </span>
         <span className="sponsor-cta-label">Advertise</span>
         <span className="sponsor-cta-spots">{CTA_SPOTS_LABEL}</span>
-      </a>
+      </button>
     </li>
-    <li aria-hidden="true" className="sponsor-sep">
-      ·
-    </li>
+    <li aria-hidden="true" className="sponsor-sep" />
   </ul>
 );
 
 /**
  * Slim continuous `Sponsors:` strip pinned above the diary desk. One £200/month slot covers both
- * `diary.ycmjason.com` and `goblet.ycmjason.com`; the CTA opens the enquiry modal on the Goblet.
+ * `diary.ycmjason.com` and `goblet.ycmjason.com`; the CTA opens the in-page sponsor modal.
  */
-export const SponsorBanner = (): ReactNode => {
-  const [paused, setPaused] = useState(false);
+export const SponsorBanner = ({
+  onOpenEnquiry,
+}: {
+  readonly onOpenEnquiry: () => void;
+}): ReactNode => {
   const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
 
   const handleSelect = (sponsor: SponsorId): void => {
     trackEvent('sponsor_clicked', { sponsor });
   };
 
-  const handleEnquire = (): void => {
+  const handleOpenEnquiry = (): void => {
     trackEvent('sponsor_enquiry_opened');
+    onOpenEnquiry();
   };
 
   return (
     <aside
       aria-label="Sponsors"
       data-sponsor-banner=""
-      data-paused={paused ? 'true' : 'false'}
       className="sponsor-bar"
       onPointerMove={event => event.stopPropagation()}
     >
@@ -152,13 +135,13 @@ export const SponsorBanner = (): ReactNode => {
                 duplicate={false}
                 userAgent={userAgent}
                 onSelect={handleSelect}
-                onEnquire={handleEnquire}
+                onOpenEnquiry={handleOpenEnquiry}
               />
               <SponsorRun
                 duplicate
                 userAgent={userAgent}
                 onSelect={handleSelect}
-                onEnquire={handleEnquire}
+                onOpenEnquiry={handleOpenEnquiry}
               />
             </div>
             <div className="sponsor-half sponsor-dup" aria-hidden="true">
@@ -166,26 +149,17 @@ export const SponsorBanner = (): ReactNode => {
                 duplicate
                 userAgent={userAgent}
                 onSelect={handleSelect}
-                onEnquire={handleEnquire}
+                onOpenEnquiry={handleOpenEnquiry}
               />
               <SponsorRun
                 duplicate
                 userAgent={userAgent}
                 onSelect={handleSelect}
-                onEnquire={handleEnquire}
+                onOpenEnquiry={handleOpenEnquiry}
               />
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          className="sponsor-toggle"
-          aria-label={paused ? 'Play sponsors banner' : 'Pause sponsors banner'}
-          title={paused ? 'Play sponsors banner' : 'Pause sponsors banner'}
-          onClick={() => setPaused(current => !current)}
-        >
-          {paused ? <PlayGlyph /> : <PauseGlyph />}
-        </button>
       </div>
     </aside>
   );

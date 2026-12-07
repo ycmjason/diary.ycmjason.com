@@ -892,7 +892,7 @@
   align-items: center;
   height: 36px;
   padding-left: max(14px, env(safe-area-inset-left, 0px));
-  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
   gap: 6px;
 }
 
@@ -900,12 +900,14 @@
   flex: none;
   font-size: 10px;
   font-weight: 500;
+  line-height: 1;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: rgb(230 202 138 / 0.96);
   white-space: nowrap;
   user-select: none;
   padding-right: 4px;
+  transform: translateY(-0.5px);
 }
 
 .sponsor-viewport {
@@ -944,9 +946,7 @@
   }
 }
 
-.sponsor-viewport:hover .sponsor-track,
-.sponsor-viewport:focus-within .sponsor-track,
-.sponsor-bar[data-paused="true"] .sponsor-track {
+.sponsor-bar:hover .sponsor-track {
   animation-play-state: paused;
 }
 
@@ -974,21 +974,31 @@
   padding: 0;
 }
 
+.sponsor-run > li {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
 .sponsor-link {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 28px;
-  padding: 2px 10px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 4px;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   color: rgb(236 226 206 / 0.96);
-  transition: color 160ms ease;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
 }
 
 .sponsor-link:hover {
   color: #fff6e4;
+  background-color: rgb(200 165 90 / 0.1);
 }
 
 .sponsor-link:focus-visible {
@@ -1021,22 +1031,25 @@
 
 .sponsor-name {
   font-size: 14px;
-  line-height: 1.15;
+  line-height: 1;
   letter-spacing: 0.01em;
-  border-bottom: 1px solid transparent;
-  padding-bottom: 1px;
-  transition: border-color 160ms ease;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transform: translateY(-0.5px);
+  transition: text-decoration-color 160ms ease;
 }
 
 .sponsor-link:hover .sponsor-name {
-  border-bottom-color: rgb(200 165 90 / 0.72);
+  text-decoration-color: rgb(200 165 90 / 0.72);
 }
 
 .sponsor-sep {
-  color: rgb(218 186 116 / 0.7);
-  font-size: 15px;
-  line-height: 1;
-  padding: 0 3px;
+  width: 2.5px;
+  height: 2.5px;
+  margin: 0 3px;
+  border-radius: 9999px;
+  background: rgb(218 186 116 / 0.72);
   user-select: none;
 }
 
@@ -1044,15 +1057,17 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 25px;
-  margin: 0 7px;
-  padding: 0 9px 0 7px;
+  height: 24px;
+  margin: 0 10px;
+  padding: 0 9px 0 8px;
   border-radius: 5px;
   border: 1px dashed rgb(200 165 90 / 0.48);
   background: rgb(200 165 90 / 0.07);
   color: rgb(236 224 198 / 0.94);
+  font: inherit;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition:
     border-color 160ms ease,
     background-color 160ms ease,
@@ -1082,17 +1097,29 @@
 
 .sponsor-cta-label {
   font-size: 13.5px;
-  line-height: 1.1;
+  line-height: 1;
   letter-spacing: 0.01em;
+  transform: translateY(-0.5px);
 }
 
 .sponsor-cta-spots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   line-height: 1;
   letter-spacing: 0.03em;
   color: #e8cc8c;
-  padding-left: 6px;
-  border-left: 1px solid rgb(200 165 90 / 0.42);
+  transform: translateY(-0.5px);
+}
+
+.sponsor-cta-spots::before {
+  content: "";
+  display: block;
+  width: 1px;
+  height: 11px;
+  background: rgb(200 165 90 / 0.44);
+  transform: translateY(0.5px);
 }
 
 .sponsor-viewport:has(:focus-visible) {
@@ -1109,44 +1136,17 @@
   display: none;
 }
 
-.sponsor-toggle {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: rgb(220 208 188 / 0.86);
-  transition:
-    color 160ms ease,
-    background-color 160ms ease;
-}
-
-.sponsor-toggle:hover {
-  color: #f0e4cc;
-  background-color: rgb(200 165 90 / 0.12);
-}
-
-.sponsor-toggle:focus-visible {
-  outline: 2px solid var(--color-candle);
-  outline-offset: 1px;
-  color: #f0e4cc;
-}
-
 @media (max-width: 420px) {
   .sponsor-bar-inner {
     padding-left: max(10px, env(safe-area-inset-left, 0px));
-    padding-right: max(6px, env(safe-area-inset-right, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
   }
   .sponsor-label {
     font-size: 9.5px;
     letter-spacing: 0.18em;
   }
   .sponsor-link {
-    padding: 2px 8px;
+    padding: 0 8px;
   }
   .sponsor-name {
     font-size: 13.5px;
@@ -1170,7 +1170,6 @@
   }
 
   .sponsor-dup,
-  .sponsor-toggle,
   .sponsor-run > .sponsor-sep:last-child {
     display: none;
   }
